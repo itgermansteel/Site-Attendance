@@ -18,14 +18,27 @@
   /* ---------- styles: dark mode, touch targets, new UI ---------- */
   const st = document.createElement('style');
   st.textContent = `
+  button[onclick*="downloadForemanHTML"]{display:none!important}
   body{padding-bottom:calc(16px + env(safe-area-inset-bottom));padding-top:calc(16px + env(safe-area-inset-top))}
   @media (pointer:coarse){button,input,select{min-height:44px}.btn-mini{min-height:36px}}
   @media (prefers-color-scheme:dark){
-    :root{--bg:#0b1220;--card:#131c2e;--text:#e5eaf3;--muted:#94a3b8;--border:#2a3750;--surface-soft:#0f1829;--primary:#3b5bdb}
-    input[type=text],input[type=date],input[type=time],input[type=number],input[type=url],select{background:#0f1829;color:var(--text)}
-    h1,.card h2{color:#c7d2fe} table,th,td{color:var(--text)} th{background:#0f1829!important} td{border-color:var(--border)!important}
-    button.btn-mini{background:#26344f;color:#e5eaf3}
-  }
+html:not([data-theme=light]){--bg:#0b1220;--card:#131c2e;--text:#e5eaf3;--muted:#94a3b8;--border:#2a3750;--surface-soft:#0f1829;--primary:#3b5bdb}
+html:not([data-theme=light]) input[type=text],html:not([data-theme=light]) input[type=date],html:not([data-theme=light]) input[type=time],html:not([data-theme=light]) input[type=number],html:not([data-theme=light]) input[type=url],html:not([data-theme=light]) select{background:#0f1829;color:var(--text)}
+html:not([data-theme=light]) h1,html:not([data-theme=light]) .card h2{color:#c7d2fe}
+html:not([data-theme=light]) table,html:not([data-theme=light]) th,html:not([data-theme=light]) td{color:var(--text)}
+html:not([data-theme=light]) th{background:#0f1829!important}
+html:not([data-theme=light]) td{border-color:var(--border)!important}
+html:not([data-theme=light]) button.btn-mini{background:#26344f;color:#e5eaf3}
+}
+  
+html[data-theme=dark]{--bg:#0b1220;--card:#131c2e;--text:#e5eaf3;--muted:#94a3b8;--border:#2a3750;--surface-soft:#0f1829;--primary:#3b5bdb}
+html[data-theme=dark] input[type=text],html[data-theme=dark] input[type=date],html[data-theme=dark] input[type=time],html[data-theme=dark] input[type=number],html[data-theme=dark] input[type=url],html[data-theme=dark] select{background:#0f1829;color:var(--text)}
+html[data-theme=dark] h1,html[data-theme=dark] .card h2{color:#c7d2fe}
+html[data-theme=dark] table,html[data-theme=dark] th,html[data-theme=dark] td{color:var(--text)}
+html[data-theme=dark] th{background:#0f1829!important}
+html[data-theme=dark] td{border-color:var(--border)!important}
+html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
+
   #pxBanner{display:none;background:#fef3c7;color:#78350f;border:1px solid #f59e0b;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-weight:600;font-size:.9rem}
   #pxBanner button{width:auto;display:inline-block;margin-left:8px;padding:5px 10px;font-size:.8rem}
   .px-chip{font-size:.72rem;font-weight:700;padding:3px 9px;border-radius:999px;background:#e2e8f0;color:#334155}
@@ -45,6 +58,8 @@
   const lockBtn = mk('', toggleLockToday);
   mk('Reports', openReports); mk('Backup', backup); mk('Restore', () => $('pxRestore').click(), 'admin-only');
   mk('Settings', openSettings);
+  const TH = ['auto', 'light', 'dark'], applyTheme = () => { const t = get('att_theme', 'auto'); if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t); themeBtn.textContent = 'Theme: ' + t[0].toUpperCase() + t.slice(1); };
+  const themeBtn = mk('', () => { put('att_theme', TH[(TH.indexOf(get('att_theme', 'auto')) + 1) % 3]); applyTheme(); }); applyTheme();
   const instBtn = mk('Install App', async () => { if (deferred) { deferred.prompt(); deferred = null; instBtn.style.display = 'none'; } }); instBtn.style.display = 'none';
   const rf = document.createElement('input'); rf.type = 'file'; rf.id = 'pxRestore'; rf.accept = '.json'; rf.style.display = 'none'; rf.onchange = restore; document.body.appendChild(rf);
   const banner = document.createElement('div'); banner.id = 'pxBanner'; document.querySelector('.kpi-strip').before(banner);
