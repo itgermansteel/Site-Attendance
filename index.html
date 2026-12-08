@@ -1,0 +1,1995 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Site Attendance Tracker</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#1e3a8a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-title" content="Attendance" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <script src="xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --primary: #1e3a8a;
+      --primary-hover: #172554;
+      --success: #15803d;
+      --success-hover: #166534;
+      --warning: #b45309;
+      --warning-hover: #92400e;
+      --danger: #b91c1c;
+      --danger-hover: #991b1b;
+      --secondary: #475569;
+      --secondary-hover: #334155;
+      --accent: #4f46e5;
+      --accent-hover: #4338ca;
+      --teal: #0f766e;
+      --teal-hover: #115e59;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --surface-soft: #f8fafc;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      line-height: 1.4;
+    }
+
+    .container {
+      max-width: 1160px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 18px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      color: var(--primary);
+    }
+
+    .mode-badge {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .mode-admin {
+      background: #e0e7ff;
+      color: #3730a3;
+    }
+
+    .mode-foreman {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .clock {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+
+    .kpi-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+
+    .kpi-value {
+      font-size: 1.35rem;
+      font-weight: 800;
+      margin-top: 2px;
+      color: var(--text);
+    }
+
+    .kpi-sub {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+
+    .card h2 {
+      margin: 0 0 12px 0;
+      font-size: 1.05rem;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+      color: var(--muted);
+    }
+
+    input[type="text"],
+    input[type="date"],
+    input[type="time"],
+    select,
+    button {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      font-size: 0.92rem;
+      background: #fff;
+      color: var(--text);
+    }
+
+    input:focus,
+    select:focus {
+      outline: 2px solid #93c5fd;
+      border-color: #2563eb;
+    }
+
+    button {
+      background: var(--primary);
+      color: #fff;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.05s;
+    }
+
+    button:hover {
+      background: var(--primary-hover);
+    }
+
+    button:active {
+      transform: scale(0.99);
+    }
+
+    button.btn-in {
+      background: var(--success);
+    }
+
+    button.btn-in:hover {
+      background: var(--success-hover);
+    }
+
+    button.btn-out {
+      background: var(--warning);
+    }
+
+    button.btn-out:hover {
+      background: var(--warning-hover);
+    }
+
+    button.btn-absent {
+      background: var(--danger);
+    }
+
+    button.btn-absent:hover {
+      background: var(--danger-hover);
+    }
+
+    button.btn-transfer {
+      background: #0369a1;
+    }
+
+    button.btn-transfer:hover {
+      background: #075985;
+    }
+
+    button.btn-export {
+      background: var(--teal);
+      width: auto;
+    }
+
+    button.btn-export:hover {
+      background: var(--teal-hover);
+    }
+
+    button.btn-package {
+      background: var(--accent);
+      width: auto;
+    }
+
+    button.btn-package:hover {
+      background: var(--accent-hover);
+    }
+
+    button.btn-sec {
+      background: var(--secondary);
+      width: auto;
+      padding: 7px 12px;
+      font-size: 0.82rem;
+    }
+
+    button.btn-sec:hover {
+      background: var(--secondary-hover);
+    }
+
+    button.btn-danger {
+      background: var(--danger);
+      width: auto;
+      padding: 6px 11px;
+      font-size: 0.8rem;
+    }
+
+    button.btn-danger:hover {
+      background: var(--danger-hover);
+    }
+
+    button.btn-mini {
+      background: #e2e8f0;
+      color: #1e293b;
+      width: auto;
+      padding: 4px 8px;
+      font-size: 0.76rem;
+    }
+
+    button.btn-mini:hover {
+      background: #cbd5e1;
+    }
+
+    .actions-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .actions-row button {
+      flex: 1 1 200px;
+      padding: 11px 12px;
+      font-size: 0.92rem;
+    }
+
+    .status-bar {
+      font-size: 0.84rem;
+      margin-top: 10px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+
+    th,
+    td {
+      text-align: left;
+      padding: 9px 8px;
+      border-bottom: 1px solid #e2e8f0;
+      vertical-align: middle;
+    }
+
+    th {
+      background: var(--surface-soft);
+      font-weight: 700;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    tbody tr:hover {
+      background: #f8fafc;
+    }
+
+    .time-in {
+      color: #166534;
+      font-weight: 700;
+    }
+
+    .time-out {
+      color: #92400e;
+      font-weight: 700;
+    }
+
+    .status-absent {
+      background: #fee2e2;
+      color: #991b1b;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      display: inline-block;
+    }
+
+    .time-pending {
+      color: #94a3b8;
+      font-style: italic;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    .tags-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .tag {
+      background: #e2e8f0;
+      color: #1e293b;
+      padding: 4px 10px;
+      border-radius: 16px;
+      font-size: 0.82rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 500;
+    }
+
+    .tag span {
+      cursor: pointer;
+      color: var(--danger);
+      font-weight: bold;
+      font-size: 0.95rem;
+      line-height: 1;
+    }
+
+    .import-box {
+      background: var(--surface-soft);
+      border: 1px dashed #94a3b8;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-top: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .import-box small {
+      color: var(--muted);
+      display: block;
+      margin-top: 2px;
+    }
+
+    .inline-btns {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    /* Quick Walk-In / Ad-hoc Worker Box inside Punch Card */
+    .quick-add-box {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .quick-add-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .quick-add-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #1e3a8a;
+    }
+
+    .quick-add-panel {
+      display: none;
+      margin-top: 8px;
+    }
+
+    .quick-add-panel.open {
+      display: block;
+    }
+
+    /* Multi-select worker checklist */
+    .multi-select-box {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      margin-top: 6px;
+      overflow: hidden;
+    }
+
+    .multi-select-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 8px 10px;
+      background: var(--surface-soft);
+      border-bottom: 1px solid var(--border);
+      align-items: center;
+    }
+
+    .multi-select-toolbar input[type="text"] {
+      flex: 1;
+      min-width: 170px;
+      padding: 6px 10px;
+      font-size: 0.86rem;
+    }
+
+    .worker-checklist {
+      max-height: 245px;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 7px;
+      padding: 10px;
+    }
+
+    .worker-item {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 8px 10px;
+      border: 1px solid #e2e8f0;
+      border-radius: 7px;
+      cursor: pointer;
+      user-select: none;
+      margin: 0;
+      transition: background 0.12s, border-color 0.12s;
+    }
+
+    .worker-item:hover {
+      background: #f1f5f9;
+    }
+
+    .worker-item.checked {
+      background: #eff6ff;
+      border-color: #3b82f6;
+    }
+
+    .worker-item.active-on-site {
+      border-left: 4px solid var(--success);
+    }
+
+    .worker-item input[type="checkbox"] {
+      width: 17px;
+      height: 17px;
+      margin: 0;
+      accent-color: var(--primary);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .worker-item-info {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.25;
+      min-width: 0;
+    }
+
+    .worker-item-name {
+      font-weight: 600;
+      font-size: 0.88rem;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .worker-item-sub {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .active-dot {
+      color: var(--success);
+      font-weight: 700;
+    }
+
+    .selected-pill {
+      background: #dbeafe;
+      color: #1e40af;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .foreman-only {
+      display: none;
+      font-size: 0.78rem;
+      color: #92400e;
+      background: #fef3c7;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-weight: 600;
+    }
+
+    body.is-foreman-copy .admin-only {
+      display: none !important;
+    }
+
+    body.is-foreman-copy .foreman-only {
+      display: inline-block;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.22);
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.2s, transform 0.2s;
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Edit Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 1000;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+      width: 100%;
+      max-width: 450px;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.25);
+    }
+
+    .modal-card h3 {
+      margin: 0 0 12px 0;
+      font-size: 1.05rem;
+      color: var(--primary);
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <div class="brand-title">
+        <h1>Site Attendance Tracker</h1>
+        <span class="mode-badge mode-admin" id="modeBadge">Master Setup Copy</span>
+      </div>
+      <div class="clock" id="liveClock">Loading time...</div>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="btn-package admin-only" onclick="downloadForemanHTML()" title="Generates a standalone HTML file with current projects & workers pre-loaded and accidental bulk-wipe buttons locked">Download Foreman App (.html)</button>
+      <button type="button" class="btn-export" onclick="exportExcel()">Export to Excel (.xlsx)</button>
+    </div>
+  </header>
+
+  <!-- Live Shift Summary Strip -->
+  <div class="kpi-strip">
+    <div class="kpi-card">
+      <div class="kpi-label">Active on Site</div>
+      <div class="kpi-value" id="kpiActive" style="color:#15803d;">0</div>
+      <div class="kpi-sub">Open Check-In rows</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Completed Shifts</div>
+      <div class="kpi-value" id="kpiCompleted">0</div>
+      <div class="kpi-sub">Checked In &amp; Out</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Absent Today</div>
+      <div class="kpi-value" id="kpiAbsent" style="color:#b91c1c;">0</div>
+      <div class="kpi-sub">Marked absent on date</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Total Logged Hours</div>
+      <div class="kpi-value" id="kpiHours" style="color:#1e3a8a;">0.00h</div>
+      <div class="kpi-sub">Filtered / All logs</div>
+    </div>
+  </div>
+
+  <!-- Step 1: Saved Projects (Admin Copy) -->
+  <div class="card admin-only">
+    <h2>
+      <span>1. Saved Projects (Add Once, Select Anytime)</span>
+      <div class="inline-btns">
+        <button type="button" class="btn-sec" onclick="downloadProjectTemplate()">Project Template</button>
+        <button type="button" class="btn-sec" style="background:#1d4ed8;" onclick="document.getElementById('importProjectFile').click()">Import Projects</button>
+        <input type="file" id="importProjectFile" accept=".xlsx,.xls,.csv" style="display:none;" onchange="handleProjectImport(event)" />
+      </div>
+    </h2>
+    <div class="grid">
+      <div>
+        <label for="newProjCode">Project Code (Optional)</label>
+        <input type="text" id="newProjCode" placeholder="e.g., PRJ-01" />
+      </div>
+      <div>
+        <label for="newProjName">Project / Site Name</label>
+        <input type="text" id="newProjName" placeholder="e.g., SHA 85 / UAQ Yard" />
+      </div>
+      <div style="display:flex; align-items:flex-end;">
+        <button type="button" onclick="addProject()">+ Save Project</button>
+      </div>
+    </div>
+    <div class="tags-wrap" id="projectList"></div>
+  </div>
+
+  <!-- Step 2: Worker Roster (Admin Copy) -->
+  <div class="card admin-only">
+    <h2>
+      <span>2. Worker Roster (Saved Locally)</span>
+      <div class="inline-btns">
+        <button type="button" class="btn-sec" onclick="downloadWorkerTemplate()">Download Sample Template</button>
+        <button type="button" class="btn-sec" style="background:#1d4ed8;" onclick="document.getElementById('importWorkerFile').click()">Import Workers (Excel/CSV)</button>
+        <input type="file" id="importWorkerFile" accept=".xlsx,.xls,.csv" style="display:none;" onchange="handleWorkerImport(event)" />
+      </div>
+    </h2>
+    <div class="grid">
+      <div>
+        <label for="newWorkerId">Employee ID</label>
+        <input type="text" id="newWorkerId" placeholder="e.g., EMP-101" />
+      </div>
+      <div>
+        <label for="newWorkerName">Full Name</label>
+        <input type="text" id="newWorkerName" placeholder="e.g., Ahmed Khan" />
+      </div>
+      <div>
+        <label for="newWorkerRole">Trade / Role</label>
+        <input type="text" id="newWorkerRole" placeholder="e.g., Welder / Helper" />
+      </div>
+      <div style="display:flex; align-items:flex-end;">
+        <button type="button" onclick="addWorker()">+ Add Worker</button>
+      </div>
+    </div>
+    <div class="import-box">
+      <div>
+        <strong>Foreman Distribution Workflow:</strong> Add projects and import workers here, then click <strong>"Download Foreman App (.html)"</strong> at the top to send a pre-loaded standalone file to your foreman.
+        <small>Worker template columns: <code>Employee ID</code>, <code>Name</code>, <code>Role</code>.</small>
+      </div>
+      <button type="button" class="btn-danger" onclick="clearAllWorkers()">Clear All Workers</button>
+    </div>
+    <div class="tags-wrap" id="workerList"></div>
+  </div>
+
+  <!-- Step 3: Multi-Worker Punch Attendance -->
+  <div class="card">
+    <h2>
+      <span>Record Site Attendance (Multi-Worker Selection)</span>
+      <span class="foreman-only">Foreman Copy: Can Add New Workers Anytime</span>
+    </h2>
+
+    <div class="grid" style="margin-bottom:12px;">
+      <div>
+        <label for="projectSelect">Select Project / Site</label>
+        <select id="projectSelect" onchange="handleProjectChange()"></select>
+      </div>
+      <div>
+        <label for="punchRemarks">Remarks / Absent Reason (Optional)</label>
+        <input type="text" id="punchRemarks" placeholder="e.g., Overtime, Sick leave, Uninformed" />
+      </div>
+    </div>
+
+    <!-- Available in BOTH Master & Foreman copies so new/sudden workers can be added on site -->
+    <div class="quick-add-box">
+      <div class="quick-add-header">
+        <span class="quick-add-title">+ New / Sudden Worker Arrived on Site?</span>
+        <button type="button" class="btn-sec" onclick="toggleQuickAddPanel()">Add New Worker</button>
+      </div>
+      <div class="quick-add-panel" id="quickAddPanel">
+        <div class="grid">
+          <div>
+            <label for="quickWorkerId">Employee ID (Leave blank to auto-generate)</label>
+            <input type="text" id="quickWorkerId" placeholder="e.g., EMP-205 or auto" />
+          </div>
+          <div>
+            <label for="quickWorkerName">Full Name</label>
+            <input type="text" id="quickWorkerName" placeholder="e.g., Tariq Mahmood" />
+          </div>
+          <div>
+            <label for="quickWorkerRole">Trade / Role</label>
+            <input type="text" id="quickWorkerRole" placeholder="e.g., Fitter / Helper" />
+          </div>
+          <div style="display:flex; gap:6px; align-items:flex-end;">
+            <button type="button" onclick="quickAddWorker(false)" style="flex:1;">Save to Roster</button>
+            <button type="button" class="btn-in" onclick="quickAddWorker(true)" style="flex:1;" title="Saves worker to roster and immediately checks them into the selected project">Save &amp; Check In</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+        <label for="workerSearchInput" style="margin:0;">Select Workers (Tick one or multiple workers)</label>
+        <span class="selected-pill" id="selectedCountBadge">0 Selected</span>
+      </div>
+      <div class="multi-select-box">
+        <div class="multi-select-toolbar">
+          <input type="text" id="workerSearchInput" placeholder="Search by ID, name, or role..." oninput="renderWorkerChecklist()" />
+          <button type="button" class="btn-sec" onclick="selectAllVisibleWorkers(true)">Select All</button>
+          <button type="button" class="btn-sec" onclick="selectActiveOnSiteWorkers()">Select Active</button>
+          <button type="button" class="btn-sec" onclick="selectAllVisibleWorkers(false)">Clear</button>
+        </div>
+        <div class="worker-checklist" id="workerChecklist"></div>
+      </div>
+    </div>
+
+    <div class="actions-row">
+      <button type="button" class="btn-in" onclick="recordBatchPunch('IN')">CHECK IN SELECTED</button>
+      <button type="button" class="btn-out" onclick="recordBatchPunch('OUT')">CHECK OUT SELECTED</button>
+      <button type="button" class="btn-absent" onclick="markSelectedAbsent()">MARK SELECTED ABSENT</button>
+      <button type="button" class="btn-transfer" onclick="transferSelectedWorkers()">TRANSFER TO PROJECT</button>
+    </div>
+    <div class="status-bar">
+      <span>Check-In &amp; Check-Out stay paired on the same row. Marking Absent records 0.00h for the selected date &amp; project.</span>
+      <span id="storageCount">Total Records Saved: 0</span>
+    </div>
+  </div>
+
+  <!-- Step 4: Attendance Logs & Excel Export -->
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+      <h2 style="border:none; margin:0; padding:0;">Attendance Logs</h2>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <select id="filterProject" onchange="renderLogs()" style="width:auto; padding:6px;">
+          <option value="">All Projects</option>
+        </select>
+        <select id="filterStatus" onchange="renderLogs()" style="width:auto; padding:6px;">
+          <option value="">All Statuses</option>
+          <option value="active">Active on Site</option>
+          <option value="completed">Completed</option>
+          <option value="absent">Absent</option>
+        </select>
+        <input type="date" id="filterDate" onchange="renderLogs()" style="width:auto; padding:6px;" />
+        <button type="button" class="btn-sec" onclick="resetLogFilters()">Show All</button>
+        <button type="button" class="btn-danger admin-only" onclick="clearAllLogs()">Clear Logs</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Project</th>
+            <th>Emp ID</th>
+            <th>Name</th>
+            <th>Role</th>
+            <th>Status</th>
+            <th>Check-In Time</th>
+            <th>Check-Out Time</th>
+            <th>Total Hours</th>
+            <th>Remarks</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="logsBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Log Modal -->
+<div class="modal-backdrop" id="editModal" onclick="closeEditModal(event)">
+  <div class="modal-card" onclick="event.stopPropagation()">
+    <h3>Edit Attendance Entry</h3>
+    <input type="hidden" id="editLogId" />
+    <div style="margin-bottom:10px;">
+      <label for="editWorkerLabel">Worker</label>
+      <input type="text" id="editWorkerLabel" disabled style="background:#f1f5f9;" />
+    </div>
+    <div class="grid" style="margin-bottom:10px;">
+      <div>
+        <label for="editDate">Date</label>
+        <input type="date" id="editDate" />
+      </div>
+      <div>
+        <label for="editProject">Project</label>
+        <select id="editProject"></select>
+      </div>
+    </div>
+    <div class="grid" style="margin-bottom:10px;">
+      <div>
+        <label for="editStatus">Status</label>
+        <select id="editStatus" onchange="handleEditStatusChange()">
+          <option value="present">Present / Shift</option>
+          <option value="absent">Absent</option>
+        </select>
+      </div>
+      <div>
+        <label for="editRemarks">Remarks</label>
+        <input type="text" id="editRemarks" />
+      </div>
+    </div>
+    <div class="grid" id="editTimesRow" style="margin-bottom:14px;">
+      <div>
+        <label for="editCheckIn">Check-In Time</label>
+        <input type="time" id="editCheckIn" step="1" />
+      </div>
+      <div>
+        <label for="editCheckOut">Check-Out Time</label>
+        <input type="time" id="editCheckOut" step="1" />
+      </div>
+    </div>
+    <div style="display:flex; gap:8px; justify-content:flex-end;">
+      <button type="button" class="btn-sec" onclick="closeEditModal()">Cancel</button>
+      <button type="button" style="width:auto; padding:7px 14px;" onclick="saveEditedLog()">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toastBox"></div>
+
+<script id="preloaded-data">
+  // Pre-loaded data embedded when generating a foreman copy
+  const IS_FOREMAN_COPY = false;
+  const PRELOADED_PROJECTS = [];
+  const PRELOADED_WORKERS = [];
+</script>
+
+<script>
+  const PROJECTS_KEY = 'site_att_projects_v5_2';
+  const LAST_PROJ_KEY = 'site_att_last_proj_v5_2';
+  const WORKERS_KEY = 'site_att_workers_v5_2';
+  const LOGS_KEY = 'site_att_logs_v5_2';
+
+  if (typeof IS_FOREMAN_COPY !== 'undefined' && IS_FOREMAN_COPY) {
+    document.body.classList.add('is-foreman-copy');
+    const badge = document.getElementById('modeBadge');
+    if (badge) {
+      badge.textContent = 'Foreman Site Copy';
+      badge.className = 'mode-badge mode-foreman';
+    }
+  }
+
+  function showToast(message) {
+    const toast = document.getElementById('toastBox');
+    if (!toast) return;
+    toast.textContent = message;
+    toast.classList.add('show');
+    clearTimeout(showToast._timer);
+    showToast._timer = setTimeout(() => toast.classList.remove('show'), 2600);
+  }
+
+  function safeStorageGet(key) {
+    try {
+      return localStorage.getItem(key);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function safeStorageSet(key, value) {
+    try {
+      localStorage.setItem(key, value);
+    } catch (e) {
+      console.warn('Storage write warning:', e);
+    }
+  }
+
+  function safeParseArray(raw) {
+    if (!raw) return [];
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function safeJsonForScript(obj) {
+    return JSON.stringify(obj).replace(/<\/script>/gi, '<\\/script>');
+  }
+
+  function escapeHTML(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function escapeJSString(str) {
+    return String(str ?? '')
+      .replace(/\\/g, '\\\\')
+      .replace(/'/g, "\\'")
+      .replace(/"/g, '&quot;')
+      .replace(/\n/g, '\\n')
+      .replace(/\r/g, '\\r');
+  }
+
+  let storedProjects = safeStorageGet(PROJECTS_KEY);
+  let projects = storedProjects !== null ? safeParseArray(storedProjects) : [...PRELOADED_PROJECTS];
+  if (storedProjects === null && PRELOADED_PROJECTS.length > 0) {
+    safeStorageSet(PROJECTS_KEY, JSON.stringify(projects));
+  }
+
+  let storedWorkers = safeStorageGet(WORKERS_KEY);
+  let workers = storedWorkers !== null ? safeParseArray(storedWorkers) : [...PRELOADED_WORKERS];
+  if (storedWorkers === null && PRELOADED_WORKERS.length > 0) {
+    safeStorageSet(WORKERS_KEY, JSON.stringify(workers));
+  }
+
+  let logs = safeParseArray(safeStorageGet(LOGS_KEY));
+  let selectedWorkerIds = new Set();
+
+  function updateClock() {
+    const now = new Date();
+    document.getElementById('liveClock').textContent = now.toLocaleString();
+  }
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  function getLocalDateStr(dateObj = new Date()) {
+    const year = dateObj.getFullYear();
+    const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const day = String(dateObj.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  function getLocalTimeStr(dateObj = new Date()) {
+    const h = String(dateObj.getHours()).padStart(2, '0');
+    const m = String(dateObj.getMinutes()).padStart(2, '0');
+    const s = String(dateObj.getSeconds()).padStart(2, '0');
+    return `${h}:${m}:${s}`;
+  }
+
+  function normalizeTimeInput(val) {
+    if (!val) return '';
+    const trimmed = val.trim();
+    if (/^\d{2}:\d{2}$/.test(trimmed)) return `${trimmed}:00`;
+    if (/^\d{2}:\d{2}:\d{2}$/.test(trimmed)) return trimmed;
+    return trimmed;
+  }
+
+  function timeToSeconds(hms) {
+    if (!hms || !/^\d{1,2}:\d{2}(:\d{2})?$/.test(hms.trim())) return null;
+    const parts = hms.trim().split(':').map(Number);
+    return (parts[0] || 0) * 3600 + (parts[1] || 0) * 60 + (parts[2] || 0);
+  }
+
+  function getEntryStatus(entry) {
+    if (entry.status === 'absent') return 'absent';
+    if (entry.checkIn && !entry.checkOut) return 'active';
+    return 'completed';
+  }
+
+  function getEntryStatusLabel(entry) {
+    const st = getEntryStatus(entry);
+    if (st === 'absent') return 'Absent';
+    if (st === 'active') return 'Active on Site';
+    return 'Completed';
+  }
+
+  function calculateDurationSeconds(entryOrCheckIn, checkOutArg) {
+    if (typeof entryOrCheckIn === 'object' && entryOrCheckIn !== null) {
+      if (getEntryStatus(entryOrCheckIn) === 'absent') return 0;
+      return calculateDurationSeconds(entryOrCheckIn.checkIn, entryOrCheckIn.checkOut);
+    }
+    const inSec = timeToSeconds(entryOrCheckIn);
+    const outSec = timeToSeconds(checkOutArg);
+    if (inSec === null || outSec === null) return null;
+    let diff = outSec - inSec;
+    if (diff < 0) diff += 24 * 3600;
+    return diff;
+  }
+
+  function calculateDuration(entryOrCheckIn, checkOutArg) {
+    if (typeof entryOrCheckIn === 'object' && entryOrCheckIn !== null) {
+      if (getEntryStatus(entryOrCheckIn) === 'absent') return '0.00h';
+      return calculateDuration(entryOrCheckIn.checkIn, entryOrCheckIn.checkOut);
+    }
+    const secs = calculateDurationSeconds(entryOrCheckIn, checkOutArg);
+    if (secs === null) return '';
+    return `${(secs / 3600).toFixed(2)}h`;
+  }
+
+  function updateKPIs(filteredLogs) {
+    const activeCount = logs.filter(l => getEntryStatus(l) === 'active').length;
+    const completedCount = logs.filter(l => getEntryStatus(l) === 'completed' && l.checkIn).length;
+    const todayStr = getLocalDateStr();
+    const filterDate = document.getElementById('filterDate').value;
+    const targetAbsentDate = filterDate || todayStr;
+    const absentCount = logs.filter(l => getEntryStatus(l) === 'absent' && l.date === targetAbsentDate).length;
+
+    let totalSec = 0;
+    filteredLogs.forEach(l => {
+      const s = calculateDurationSeconds(l);
+      if (s !== null) totalSec += s;
+    });
+
+    document.getElementById('kpiActive').textContent = activeCount;
+    document.getElementById('kpiCompleted').textContent = completedCount;
+    document.getElementById('kpiAbsent').textContent = absentCount;
+    document.getElementById('kpiHours').textContent = `${(totalSec / 3600).toFixed(2)}h`;
+  }
+
+  // --- GENERATE STANDALONE FOREMAN COPY ---
+  function downloadForemanHTML() {
+    if (projects.length === 0 && workers.length === 0) {
+      if (!confirm('You have not added any projects or workers yet. Download empty foreman copy anyway?')) return;
+    }
+
+    const docClone = document.documentElement.cloneNode(true);
+    const dataScript = docClone.querySelector('#preloaded-data');
+    dataScript.textContent = `\n  // Pre-loaded data embedded when generating a foreman copy\n  const IS_FOREMAN_COPY = true;\n  const PRELOADED_PROJECTS = ${safeJsonForScript(projects)};\n  const PRELOADED_WORKERS = ${safeJsonForScript(workers)};\n`;
+
+    const searchInput = docClone.querySelector('#workerSearchInput');
+    if (searchInput) searchInput.value = '';
+    const remarksInput = docClone.querySelector('#punchRemarks');
+    if (remarksInput) remarksInput.value = '';
+    const logsBody = docClone.querySelector('#logsBody');
+    if (logsBody) logsBody.innerHTML = '';
+    const storageCount = docClone.querySelector('#storageCount');
+    if (storageCount) storageCount.textContent = 'Total Records Saved: 0';
+
+    const finalHTML = '<!DOCTYPE html>\n' + docClone.outerHTML;
+    const blob = new Blob([finalHTML], { type: 'text/html;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `Foreman_Site_Attendance_${getLocalDateStr()}.html`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast('Foreman HTML copy downloaded.');
+  }
+
+  // --- PROJECT MANAGEMENT ---
+  function addProject() {
+    const code = document.getElementById('newProjCode').value.trim();
+    const name = document.getElementById('newProjName').value.trim();
+    if (!name) return alert('Please enter a Project / Site Name.');
+
+    const label = code ? `${code} - ${name}` : name;
+    if (projects.some(p => p.toLowerCase() === label.toLowerCase())) {
+      return alert('This project is already saved.');
+    }
+
+    projects.push(label);
+    safeStorageSet(PROJECTS_KEY, JSON.stringify(projects));
+    safeStorageSet(LAST_PROJ_KEY, label);
+    document.getElementById('newProjCode').value = '';
+    document.getElementById('newProjName').value = '';
+    renderProjects();
+    showToast(`Saved project: ${label}`);
+  }
+
+  function removeProject(idx) {
+    if (!confirm('Remove this project from dropdown? Existing logs will stay.')) return;
+    projects.splice(idx, 1);
+    safeStorageSet(PROJECTS_KEY, JSON.stringify(projects));
+    renderProjects();
+  }
+
+  function handleProjectChange() {
+    safeStorageSet(LAST_PROJ_KEY, document.getElementById('projectSelect').value);
+    renderWorkerChecklist();
+  }
+
+  function renderProjects() {
+    const select = document.getElementById('projectSelect');
+    const filterProj = document.getElementById('filterProject');
+    const editProj = document.getElementById('editProject');
+    const tags = document.getElementById('projectList');
+    const lastSelected = safeStorageGet(LAST_PROJ_KEY) || '';
+
+    select.innerHTML = projects.length
+      ? projects.map(p => `<option value="${escapeHTML(p)}" ${p === lastSelected ? 'selected' : ''}>${escapeHTML(p)}</option>`).join('')
+      : '<option value="">-- Add a project in Section 1 first --</option>';
+
+    const currentFilter = filterProj.value;
+    filterProj.innerHTML = '<option value="">All Projects</option>' +
+      projects.map(p => `<option value="${escapeHTML(p)}" ${p === currentFilter ? 'selected' : ''}>${escapeHTML(p)}</option>`).join('');
+
+    if (editProj) {
+      editProj.innerHTML = projects.map(p => `<option value="${escapeHTML(p)}">${escapeHTML(p)}</option>`).join('');
+    }
+
+    tags.innerHTML = projects.map((p, i) =>
+      `<div class="tag">${escapeHTML(p)} <span onclick="removeProject(${i})">&times;</span></div>`
+    ).join('');
+    updateKPIs(getFilteredLogs());
+  }
+
+  function downloadProjectTemplate() {
+    const sample = [
+      { 'Project Code': 'PRJ-01', 'Project Name': 'SHA 85 Site' },
+      { 'Project Code': 'PRJ-02', 'Project Name': 'UAQ Yard' }
+    ];
+    if (typeof XLSX !== 'undefined') {
+      const ws = XLSX.utils.json_to_sheet(sample);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Projects_Template');
+      XLSX.writeFile(wb, 'Project_Import_Sample_Template.xlsx');
+    } else {
+      const csv = 'Project Code,Project Name\nPRJ-01,SHA 85 Site\nPRJ-02,UAQ Yard';
+      downloadBlob(csv, 'Project_Import_Sample_Template.csv', 'text/csv;charset=utf-8;');
+    }
+  }
+
+  function handleProjectImport(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    readSpreadsheetRows(file, (rows) => {
+      let added = 0;
+      rows.forEach(row => {
+        const keys = Object.keys(row);
+        const codeKey = keys.find(k => /code|id|no/i.test(k));
+        const nameKey = keys.find(k => /name|project|site|title/i.test(k));
+        const code = codeKey ? String(row[codeKey]).trim() : '';
+        const name = nameKey ? String(row[nameKey]).trim() : '';
+        const label = code && name ? `${code} - ${name}` : (name || code);
+        if (!label) return;
+        if (!projects.some(p => p.toLowerCase() === label.toLowerCase())) {
+          projects.push(label);
+          added++;
+        }
+      });
+      safeStorageSet(PROJECTS_KEY, JSON.stringify(projects));
+      renderProjects();
+      event.target.value = '';
+      showToast(`Imported ${added} new project(s).`);
+    });
+  }
+
+  // --- WORKER MANAGEMENT (ADMIN + QUICK ADD ON SITE) ---
+  function generateUniqueEmpId() {
+    let counter = workers.length + 101;
+    let candidate = `EMP-${counter}`;
+    while (workers.some(w => w.id.toLowerCase() === candidate.toLowerCase())) {
+      counter++;
+      candidate = `EMP-${counter}`;
+    }
+    return candidate;
+  }
+
+  function upsertWorkerToRoster(id, name, role) {
+    const cleanName = (name || '').trim();
+    const cleanRole = (role || '').trim() || 'General';
+    if (!cleanName) return { ok: false, message: 'Please enter the worker\'s Full Name.' };
+
+    let cleanId = (id || '').trim();
+    if (!cleanId) {
+      cleanId = generateUniqueEmpId();
+    }
+    if (workers.some(w => w.id.toLowerCase() === cleanId.toLowerCase())) {
+      return { ok: false, message: `Employee ID "${cleanId}" already exists in the roster.` };
+    }
+
+    const newWorker = { id: cleanId, name: cleanName, role: cleanRole };
+    workers.push(newWorker);
+    safeStorageSet(WORKERS_KEY, JSON.stringify(workers));
+    renderWorkers();
+    return { ok: true, worker: newWorker };
+  }
+
+  function addWorker() {
+    const id = document.getElementById('newWorkerId').value;
+    const name = document.getElementById('newWorkerName').value;
+    const role = document.getElementById('newWorkerRole').value;
+    if (!id.trim() || !name.trim()) return alert('Please enter both Employee ID and Name.');
+
+    const res = upsertWorkerToRoster(id, name, role);
+    if (!res.ok) return alert(res.message);
+
+    document.getElementById('newWorkerId').value = '';
+    document.getElementById('newWorkerName').value = '';
+    document.getElementById('newWorkerRole').value = '';
+    showToast(`Added worker: ${res.worker.name} (${res.worker.id})`);
+  }
+
+  function toggleQuickAddPanel() {
+    const panel = document.getElementById('quickAddPanel');
+    panel.classList.toggle('open');
+    if (panel.classList.contains('open')) {
+      document.getElementById('quickWorkerName').focus();
+    }
+  }
+
+  function quickAddWorker(alsoCheckIn) {
+    const id = document.getElementById('quickWorkerId').value;
+    const name = document.getElementById('quickWorkerName').value;
+    const role = document.getElementById('quickWorkerRole').value;
+
+    const res = upsertWorkerToRoster(id, name, role);
+    if (!res.ok) return alert(res.message);
+
+    document.getElementById('quickWorkerId').value = '';
+    document.getElementById('quickWorkerName').value = '';
+    document.getElementById('quickWorkerRole').value = '';
+
+    selectedWorkerIds.add(res.worker.id);
+    renderWorkerChecklist();
+
+    if (alsoCheckIn) {
+      const project = document.getElementById('projectSelect').value;
+      if (!project) {
+        alert(`Worker "${res.worker.name}" saved to roster. Select or add a project first to Check In.`);
+        return;
+      }
+      recordBatchPunch('IN');
+    } else {
+      showToast(`Added ${res.worker.name} (${res.worker.id}) to roster.`);
+    }
+  }
+
+  function removeWorker(id) {
+    if (!confirm('Remove this worker from roster? Existing logs will stay.')) return;
+    workers = workers.filter(w => w.id !== id);
+    selectedWorkerIds.delete(id);
+    safeStorageSet(WORKERS_KEY, JSON.stringify(workers));
+    renderWorkers();
+  }
+
+  function clearAllWorkers() {
+    if (!workers.length) return;
+    if (!confirm('Remove ALL workers from the roster?')) return;
+    workers = [];
+    selectedWorkerIds.clear();
+    safeStorageSet(WORKERS_KEY, JSON.stringify(workers));
+    renderWorkers();
+  }
+
+  function getActiveProjectForWorker(empId) {
+    const openRow = logs.find(l => l.empId === empId && getEntryStatus(l) === 'active');
+    return openRow ? openRow.project : '';
+  }
+
+  function isWorkerActiveOnSelectedProject(empId) {
+    const activeProject = document.getElementById('projectSelect').value;
+    if (!activeProject) return false;
+    return logs.some(l => l.empId === empId && l.project === activeProject && getEntryStatus(l) === 'active');
+  }
+
+  function toggleWorkerSelection(id) {
+    if (selectedWorkerIds.has(id)) {
+      selectedWorkerIds.delete(id);
+    } else {
+      selectedWorkerIds.add(id);
+    }
+    renderWorkerChecklist();
+  }
+
+  function getVisibleWorkers() {
+    const query = document.getElementById('workerSearchInput').value.trim().toLowerCase();
+    return workers.filter(w =>
+      !query ||
+      w.id.toLowerCase().includes(query) ||
+      w.name.toLowerCase().includes(query) ||
+      w.role.toLowerCase().includes(query)
+    );
+  }
+
+  function selectAllVisibleWorkers(selectState) {
+    getVisibleWorkers().forEach(w => {
+      if (selectState) selectedWorkerIds.add(w.id);
+      else selectedWorkerIds.delete(w.id);
+    });
+    renderWorkerChecklist();
+  }
+
+  function selectActiveOnSiteWorkers() {
+    const activeProject = document.getElementById('projectSelect').value;
+    if (!activeProject) return alert('Select a project first.');
+    selectedWorkerIds.clear();
+    getVisibleWorkers().forEach(w => {
+      if (isWorkerActiveOnSelectedProject(w.id)) {
+        selectedWorkerIds.add(w.id);
+      }
+    });
+    renderWorkerChecklist();
+  }
+
+  function renderWorkerChecklist() {
+    const container = document.getElementById('workerChecklist');
+    document.getElementById('selectedCountBadge').textContent = `${selectedWorkerIds.size} Selected`;
+
+    if (!workers.length) {
+      container.innerHTML = '<div style="color:#64748b; font-size:0.88rem; padding:6px;">No workers in roster yet. Click "Add New Worker" above or import in Section 2.</div>';
+      return;
+    }
+
+    const filtered = getVisibleWorkers();
+    if (!filtered.length) {
+      container.innerHTML = '<div style="color:#64748b; font-size:0.88rem; padding:6px;">No matching workers found.</div>';
+      return;
+    }
+
+    container.innerHTML = filtered.map(w => {
+      const isChecked = selectedWorkerIds.has(w.id);
+      const isActiveHere = isWorkerActiveOnSelectedProject(w.id);
+      const activeElsewhere = !isActiveHere ? getActiveProjectForWorker(w.id) : '';
+      let statusNote = '';
+      if (isActiveHere) {
+        statusNote = ' &bull; <span class="active-dot">Active Here</span>';
+      } else if (activeElsewhere) {
+        statusNote = ` &bull; <span style="color:#0369a1; font-weight:600;">At ${escapeHTML(activeElsewhere)}</span>`;
+      }
+
+      return `
+        <label class="worker-item ${isChecked ? 'checked' : ''} ${isActiveHere ? 'active-on-site' : ''}">
+          <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleWorkerSelection('${escapeJSString(w.id)}')" />
+          <div class="worker-item-info">
+            <span class="worker-item-name">${escapeHTML(w.name)}</span>
+            <span class="worker-item-sub">${escapeHTML(w.id)} &bull; ${escapeHTML(w.role)}${statusNote}</span>
+          </div>
+        </label>
+      `;
+    }).join('');
+  }
+
+  function renderWorkers() {
+    const tags = document.getElementById('workerList');
+    tags.innerHTML = workers.map(w =>
+      `<div class="tag">${escapeHTML(w.id)}: ${escapeHTML(w.name)} (${escapeHTML(w.role)}) <span onclick="removeWorker('${escapeJSString(w.id)}')">&times;</span></div>`
+    ).join('');
+    renderWorkerChecklist();
+    updateKPIs(getFilteredLogs());
+  }
+
+  // --- SPREADSHEET TEMPLATE & IMPORT HELPERS ---
+  function downloadBlob(content, filename, mimeType) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function downloadWorkerTemplate() {
+    const sampleData = [
+      { 'Employee ID': 'EMP-101', 'Name': 'Ahmed Khan', 'Role': 'Welder' },
+      { 'Employee ID': 'EMP-102', 'Name': 'Rajesh Kumar', 'Role': 'Fabricator' },
+      { 'Employee ID': 'EMP-103', 'Name': 'John Peter', 'Role': 'Helper' }
+    ];
+
+    if (typeof XLSX !== 'undefined') {
+      const ws = XLSX.utils.json_to_sheet(sampleData);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Workers_Template');
+      XLSX.writeFile(wb, 'Worker_Import_Sample_Template.xlsx');
+    } else {
+      const csv = 'Employee ID,Name,Role\nEMP-101,Ahmed Khan,Welder\nEMP-102,Rajesh Kumar,Fabricator\nEMP-103,John Peter,Helper';
+      downloadBlob(csv, 'Worker_Import_Sample_Template.csv', 'text/csv;charset=utf-8;');
+    }
+  }
+
+  function parseCSVLine(line) {
+    const result = [];
+    let current = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQuotes && line[i + 1] === '"') {
+          current += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch === ',' && !inQuotes) {
+        result.push(current.trim());
+        current = '';
+      } else {
+        current += ch;
+      }
+    }
+    result.push(current.trim());
+    return result;
+  }
+
+  function readSpreadsheetRows(file, onRowsReady) {
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      let rows = [];
+      try {
+        if (typeof XLSX !== 'undefined') {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+          rows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+        } else {
+          const text = new TextDecoder().decode(e.target.result);
+          const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+          if (lines.length > 1) {
+            const headers = parseCSVLine(lines[0]);
+            for (let i = 1; i < lines.length; i++) {
+              const cols = parseCSVLine(lines[i]);
+              const obj = {};
+              headers.forEach((h, idx) => { obj[h] = cols[idx] || ''; });
+              rows.push(obj);
+            }
+          }
+        }
+      } catch (err) {
+        alert('Could not read file. Please verify it is a valid .xlsx, .xls, or .csv file.');
+        return;
+      }
+      onRowsReady(rows);
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function handleWorkerImport(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    readSpreadsheetRows(file, (rows) => {
+      let added = 0;
+      let skipped = 0;
+
+      rows.forEach(row => {
+        const keys = Object.keys(row);
+        const idKey = keys.find(k => /id|code|emp/i.test(k));
+        const nameKey = keys.find(k => /name|worker/i.test(k));
+        const roleKey = keys.find(k => /role|trade|designation|job/i.test(k));
+
+        const id = idKey ? String(row[idKey]).trim() : '';
+        const name = nameKey ? String(row[nameKey]).trim() : '';
+        const role = roleKey && String(row[roleKey]).trim() ? String(row[roleKey]).trim() : 'General';
+
+        if (!id || !name) return;
+        if (workers.some(w => w.id.toLowerCase() === id.toLowerCase())) {
+          skipped++;
+          return;
+        }
+        workers.push({ id, name, role });
+        added++;
+      });
+
+      safeStorageSet(WORKERS_KEY, JSON.stringify(workers));
+      renderWorkers();
+      event.target.value = '';
+      alert(`Import complete! Added: ${added} workers. Skipped duplicates: ${skipped}.`);
+    });
+  }
+
+  // --- BATCH PUNCH, MARK ABSENT & TRANSFER ---
+  function recordBatchPunch(action) {
+    const project = document.getElementById('projectSelect').value;
+    if (!project) return alert('Please add and select a Project / Site first.');
+    if (selectedWorkerIds.size === 0) return alert('Please tick at least one worker from the list.');
+
+    const remarks = document.getElementById('punchRemarks').value.trim();
+    const now = new Date();
+    const dateStr = getLocalDateStr(now);
+    const timeStr = getLocalTimeStr(now);
+
+    let checkedInCount = 0;
+    let checkedOutCount = 0;
+    let alreadyActiveSkipped = 0;
+
+    selectedWorkerIds.forEach(empId => {
+      const worker = workers.find(w => w.id === empId);
+      if (!worker) return;
+
+      if (action === 'IN') {
+        const existingOpen = logs.find(l => l.empId === worker.id && l.project === project && getEntryStatus(l) === 'active');
+        if (existingOpen) {
+          alreadyActiveSkipped++;
+          return;
+        }
+
+        logs.unshift({
+          id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          date: dateStr,
+          project: project,
+          empId: worker.id,
+          name: worker.name,
+          role: worker.role,
+          status: 'active',
+          checkIn: timeStr,
+          checkOut: '',
+          remarks: remarks
+        });
+        checkedInCount++;
+      } else if (action === 'OUT') {
+        let openRow = logs.find(l => l.empId === worker.id && l.project === project && l.date === dateStr && getEntryStatus(l) === 'active');
+        if (!openRow) {
+          openRow = logs.find(l => l.empId === worker.id && l.project === project && getEntryStatus(l) === 'active');
+        }
+
+        if (openRow) {
+          openRow.checkOut = timeStr;
+          openRow.status = 'completed';
+          if (remarks) {
+            openRow.remarks = openRow.remarks ? `${openRow.remarks} | ${remarks}` : remarks;
+          }
+          checkedOutCount++;
+        } else {
+          logs.unshift({
+            id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            date: dateStr,
+            project: project,
+            empId: worker.id,
+            name: worker.name,
+            role: worker.role,
+            status: 'completed',
+            checkIn: '',
+            checkOut: timeStr,
+            remarks: remarks
+          });
+          checkedOutCount++;
+        }
+      }
+    });
+
+    safeStorageSet(LOGS_KEY, JSON.stringify(logs));
+    document.getElementById('punchRemarks').value = '';
+    selectedWorkerIds.clear();
+    renderWorkerChecklist();
+    renderLogs();
+
+    if (action === 'IN') {
+      if (alreadyActiveSkipped > 0) {
+        alert(`Checked IN: ${checkedInCount}. Skipped ${alreadyActiveSkipped} worker(s) already active on "${project}".`);
+      } else if (checkedInCount > 0) {
+        showToast(`Checked IN ${checkedInCount} worker(s) to ${project}.`);
+      }
+    } else if (action === 'OUT' && checkedOutCount > 0) {
+      showToast(`Checked OUT ${checkedOutCount} worker(s) from ${project}.`);
+    }
+  }
+
+  function markSelectedAbsent() {
+    const project = document.getElementById('projectSelect').value;
+    if (!project) return alert('Please add and select a Project / Site first.');
+    if (selectedWorkerIds.size === 0) return alert('Please tick at least one worker to mark as Absent.');
+
+    const remarks = document.getElementById('punchRemarks').value.trim();
+    const dateStr = document.getElementById('filterDate').value || getLocalDateStr(new Date());
+
+    let markedCount = 0;
+    let updatedExistingCount = 0;
+
+    selectedWorkerIds.forEach(empId => {
+      const worker = workers.find(w => w.id === empId);
+      if (!worker) return;
+
+      const existingSameDay = logs.find(l => l.empId === worker.id && l.project === project && l.date === dateStr);
+      if (existingSameDay) {
+        existingSameDay.status = 'absent';
+        existingSameDay.checkIn = '';
+        existingSameDay.checkOut = '';
+        if (remarks) {
+          existingSameDay.remarks = remarks;
+        }
+        updatedExistingCount++;
+      } else {
+        logs.unshift({
+          id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          date: dateStr,
+          project: project,
+          empId: worker.id,
+          name: worker.name,
+          role: worker.role,
+          status: 'absent',
+          checkIn: '',
+          checkOut: '',
+          remarks: remarks || 'Absent'
+        });
+        markedCount++;
+      }
+    });
+
+    safeStorageSet(LOGS_KEY, JSON.stringify(logs));
+    document.getElementById('punchRemarks').value = '';
+    selectedWorkerIds.clear();
+    renderWorkerChecklist();
+    renderLogs();
+    showToast(`Marked ${markedCount + updatedExistingCount} worker(s) Absent on ${dateStr}.`);
+  }
+
+  function transferSelectedWorkers() {
+    const targetProject = document.getElementById('projectSelect').value;
+    if (!targetProject) return alert('Please select a target Project / Site first.');
+    if (selectedWorkerIds.size === 0) return alert('Please tick at least one worker to transfer.');
+
+    const remarksInput = document.getElementById('punchRemarks').value.trim();
+    const now = new Date();
+    const dateStr = getLocalDateStr(now);
+    const timeStr = getLocalTimeStr(now);
+
+    let transferred = 0;
+
+    selectedWorkerIds.forEach(empId => {
+      const worker = workers.find(w => w.id === empId);
+      if (!worker) return;
+
+      const openElsewhere = logs.find(l => l.empId === worker.id && getEntryStatus(l) === 'active' && l.project !== targetProject);
+      if (openElsewhere) {
+        openElsewhere.checkOut = timeStr;
+        openElsewhere.status = 'completed';
+        const note = `Transferred to ${targetProject}`;
+        openElsewhere.remarks = openElsewhere.remarks ? `${openElsewhere.remarks} | ${note}` : note;
+      }
+
+      const alreadyAtTarget = logs.find(l => l.empId === worker.id && l.project === targetProject && getEntryStatus(l) === 'active');
+      if (!alreadyAtTarget) {
+        const startNote = openElsewhere
+          ? (remarksInput ? `${remarksInput} (from ${openElsewhere.project})` : `From ${openElsewhere.project}`)
+          : remarksInput;
+
+        logs.unshift({
+          id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          date: dateStr,
+          project: targetProject,
+          empId: worker.id,
+          name: worker.name,
+          role: worker.role,
+          status: 'active',
+          checkIn: timeStr,
+          checkOut: '',
+          remarks: startNote
+        });
+        transferred++;
+      }
+    });
+
+    safeStorageSet(LOGS_KEY, JSON.stringify(logs));
+    document.getElementById('punchRemarks').value = '';
+    selectedWorkerIds.clear();
+    renderWorkerChecklist();
+    renderLogs();
+    showToast(`Transferred ${transferred} worker(s) to ${targetProject}.`);
+  }
+
+  // --- EDIT & DELETE SINGLE LOG ---
+  function handleEditStatusChange() {
+    const st = document.getElementById('editStatus').value;
+    const timesRow = document.getElementById('editTimesRow');
+    if (st === 'absent') {
+      document.getElementById('editCheckIn').value = '';
+      document.getElementById('editCheckOut').value = '';
+      timesRow.style.opacity = '0.5';
+    } else {
+      timesRow.style.opacity = '1';
+    }
+  }
+
+  function openEditModal(logId) {
+    const entry = logs.find(l => l.id === logId);
+    if (!entry) return;
+
+    document.getElementById('editLogId').value = entry.id;
+    document.getElementById('editWorkerLabel').value = `${entry.empId} - ${entry.name} (${entry.role})`;
+    document.getElementById('editDate').value = entry.date || '';
+
+    const editProjSelect = document.getElementById('editProject');
+    if (entry.project && !Array.from(editProjSelect.options).some(o => o.value === entry.project)) {
+      const opt = document.createElement('option');
+      opt.value = entry.project;
+      opt.textContent = entry.project;
+      editProjSelect.appendChild(opt);
+    }
+    editProjSelect.value = entry.project || '';
+
+    const isAbsent = getEntryStatus(entry) === 'absent';
+    document.getElementById('editStatus').value = isAbsent ? 'absent' : 'present';
+    document.getElementById('editCheckIn').value = isAbsent ? '' : (entry.checkIn || '');
+    document.getElementById('editCheckOut').value = isAbsent ? '' : (entry.checkOut || '');
+    document.getElementById('editRemarks').value = entry.remarks || '';
+    handleEditStatusChange();
+    document.getElementById('editModal').classList.add('open');
+  }
+
+  function closeEditModal(event) {
+    if (event && event.target && event.target.id !== 'editModal') return;
+    document.getElementById('editModal').classList.remove('open');
+  }
+
+  function saveEditedLog() {
+    const id = document.getElementById('editLogId').value;
+    const entry = logs.find(l => l.id === id);
+    if (!entry) return;
+
+    const chosenStatus = document.getElementById('editStatus').value;
+    entry.date = document.getElementById('editDate').value || entry.date;
+    entry.project = document.getElementById('editProject').value || entry.project;
+    entry.remarks = document.getElementById('editRemarks').value.trim();
+
+    if (chosenStatus === 'absent') {
+      entry.status = 'absent';
+      entry.checkIn = '';
+      entry.checkOut = '';
+    } else {
+      entry.checkIn = normalizeTimeInput(document.getElementById('editCheckIn').value);
+      entry.checkOut = normalizeTimeInput(document.getElementById('editCheckOut').value);
+      entry.status = (entry.checkIn && !entry.checkOut) ? 'active' : 'completed';
+    }
+
+    safeStorageSet(LOGS_KEY, JSON.stringify(logs));
+    closeEditModal();
+    renderWorkerChecklist();
+    renderLogs();
+    showToast('Attendance row updated.');
+  }
+
+  function deleteSingleLog(logId) {
+    if (!confirm('Delete this attendance row?')) return;
+    logs = logs.filter(l => l.id !== logId);
+    safeStorageSet(LOGS_KEY, JSON.stringify(logs));
+    renderWorkerChecklist();
+    renderLogs();
+    showToast('Row deleted.');
+  }
+
+  // --- FILTERING, RENDERING & EXPORT ---
+  function getFilteredLogs() {
+    const filterDate = document.getElementById('filterDate').value;
+    const filterProj = document.getElementById('filterProject').value;
+    const filterStatus = document.getElementById('filterStatus').value;
+
+    return logs.filter(l => {
+      const matchDate = !filterDate || l.date === filterDate;
+      const matchProj = !filterProj || l.project === filterProj;
+      const st = getEntryStatus(l);
+      const matchStatus = !filterStatus || st === filterStatus;
+      return matchDate && matchProj && matchStatus;
+    });
+  }
+
+  function resetLogFilters() {
+    document.getElementById('filterDate').value = '';
+    document.getElementById('filterProject').value = '';
+    document.getElementById('filterStatus').value = '';
+    renderLogs();
+  }
+
+  function renderLogs() {
+    const filtered = getFilteredLogs();
+    document.getElementById('storageCount').textContent = `Showing ${filtered.length} of ${logs.length} total records`;
+    updateKPIs(filtered);
+
+    const tbody = document.getElementById('logsBody');
+    if (!filtered.length) {
+      tbody.innerHTML = '<tr><td colspan="11" style="text-align:center; color:#64748b; padding:18px;">No attendance records match the current filter.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = filtered.map((l, idx) => {
+      if (!l.id) l.id = `rec_${idx}_${Date.now()}`;
+      const st = getEntryStatus(l);
+      const isAbsent = st === 'absent';
+      const duration = calculateDuration(l);
+
+      let statusBadge = '<span style="color:#1e3a8a; font-weight:700; font-size:0.78rem;">Completed</span>';
+      if (isAbsent) {
+        statusBadge = '<span class="status-absent">Absent</span>';
+      } else if (st === 'active') {
+        statusBadge = '<span style="color:#15803d; font-weight:700; font-size:0.78rem;">Active</span>';
+      }
+
+      return `
+        <tr>
+          <td>${escapeHTML(l.date)}</td>
+          <td><strong>${escapeHTML(l.project)}</strong></td>
+          <td>${escapeHTML(l.empId)}</td>
+          <td><strong>${escapeHTML(l.name)}</strong></td>
+          <td>${escapeHTML(l.role)}</td>
+          <td>${statusBadge}</td>
+          <td>${isAbsent ? '<span class="time-pending">Absent</span>' : (l.checkIn ? `<span class="time-in">${escapeHTML(l.checkIn)}</span>` : '<span class="time-pending">-</span>')}</td>
+          <td>${isAbsent ? '<span class="time-pending">Absent</span>' : (l.checkOut ? `<span class="time-out">${escapeHTML(l.checkOut)}</span>` : '<span class="time-pending">Active on site</span>')}</td>
+          <td>${duration ? `<strong>${escapeHTML(duration)}</strong>` : '<span class="time-pending">-</span>'}</td>
+          <td>${escapeHTML(l.remarks || '-')}</td>
+          <td style="white-space:nowrap;">
+            <button type="button" class="btn-mini" onclick="openEditModal('${escapeJSString(l.id)}')">Edit</button>
+            <button type="button" class="btn-mini" onclick="deleteSingleLog('${escapeJSString(l.id)}')">Delete</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function clearAllLogs() {
+    if (!logs.length) return alert('No logs to clear.');
+    if (!confirm('Delete ALL saved attendance logs? Export to Excel first!')) return;
+    logs = [];
+    safeStorageSet(LOGS_KEY, JSON.stringify(logs));
+    renderWorkerChecklist();
+    renderLogs();
+    showToast('All logs cleared.');
+  }
+
+  function exportExcel() {
+    if (!logs.length) return alert('No attendance logs to export.');
+    const rowsToExport = getFilteredLogs();
+    if (!rowsToExport.length) return alert('No logs match the current filter to export.');
+
+    if (typeof XLSX !== 'undefined') {
+      const detailRows = rowsToExport.map(l => {
+        const isAbsent = getEntryStatus(l) === 'absent';
+        return {
+          'Date': l.date,
+          'Project': l.project,
+          'Employee ID': l.empId,
+          'Worker Name': l.name,
+          'Role': l.role,
+          'Status': getEntryStatusLabel(l),
+          'Check-In Time': isAbsent ? '' : (l.checkIn || ''),
+          'Check-Out Time': isAbsent ? '' : (l.checkOut || ''),
+          'Total Hours': calculateDuration(l),
+          'Remarks': l.remarks || ''
+        };
+      });
+
+      const summaryMap = new Map();
+      rowsToExport.forEach(l => {
+        const key = `${l.empId}__${l.project}`;
+        if (!summaryMap.has(key)) {
+          summaryMap.set(key, {
+            'Employee ID': l.empId,
+            'Worker Name': l.name,
+            'Role': l.role,
+            'Project': l.project,
+            'Present Entries': 0,
+            'Absent Days': 0,
+            'Total Hours': 0
+          });
+        }
+        const item = summaryMap.get(key);
+        if (getEntryStatus(l) === 'absent') {
+          item['Absent Days'] += 1;
+        } else {
+          item['Present Entries'] += 1;
+          const secs = calculateDurationSeconds(l);
+          if (secs !== null) item['Total Hours'] += secs / 3600;
+        }
+      });
+
+      const summaryRows = Array.from(summaryMap.values()).map(s => ({
+        ...s,
+        'Total Hours': Number(s['Total Hours'].toFixed(2))
+      }));
+
+      const wb = XLSX.utils.book_new();
+      const wsLogs = XLSX.utils.json_to_sheet(detailRows);
+      wsLogs['!cols'] = [
+        { wch: 12 }, { wch: 24 }, { wch: 14 }, { wch: 22 },
+        { wch: 16 }, { wch: 14 }, { wch: 15 }, { wch: 16 },
+        { wch: 13 }, { wch: 26 }
+      ];
+      XLSX.utils.book_append_sheet(wb, wsLogs, 'Attendance_Logs');
+
+      const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
+      wsSummary['!cols'] = [
+        { wch: 14 }, { wch: 22 }, { wch: 16 }, { wch: 24 },
+        { wch: 15 }, { wch: 14 }, { wch: 14 }
+      ];
+      XLSX.utils.book_append_sheet(wb, wsSummary, 'Worker_Summary');
+
+      XLSX.writeFile(wb, `Site_Attendance_${getLocalDateStr()}.xlsx`);
+      showToast('Exported Excel with Logs & Worker Summary tabs.');
+    } else {
+      const headers = ['Date','Project','Employee ID','Worker Name','Role','Status','Check-In Time','Check-Out Time','Total Hours','Remarks'];
+      const csvEscape = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+      const csvRows = [headers.join(',')].concat(
+        rowsToExport.map(l => {
+          const isAbsent = getEntryStatus(l) === 'absent';
+          return [
+            csvEscape(l.date),
+            csvEscape(l.project),
+            csvEscape(l.empId),
+            csvEscape(l.name),
+            csvEscape(l.role),
+            csvEscape(getEntryStatusLabel(l)),
+            csvEscape(isAbsent ? '' : (l.checkIn || '')),
+            csvEscape(isAbsent ? '' : (l.checkOut || '')),
+            csvEscape(calculateDuration(l)),
+            csvEscape(l.remarks || '')
+          ].join(',');
+        })
+      );
+      downloadBlob(csvRows.join('\n'), `Site_Attendance_${getLocalDateStr()}.csv`, 'text/csv;charset=utf-8;');
+    }
+  }
+
+  renderProjects();
+  renderWorkers();
+  renderLogs();
+</script>
+<script src="pwa-extras.js"></script>
+</body>
+</html>
