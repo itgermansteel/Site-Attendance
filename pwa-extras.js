@@ -112,7 +112,7 @@ html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
       logs.forEach(l => { if (!prev.has(l.id)) { if (pos && !l.gps) l.gps = pos; if (!l.by) l.by = who(); } });
       v = JSON.stringify(logs); const cur = new Map(logs.map(l => [l.id, JSON.stringify(l)]));
       cur.forEach((s, id) => { const l = logs.find(x => x.id === id), lab = l.name + ' @ ' + l.project + ' ' + l.date; if (!prev.has(id)) audit('added', lab); else if (prev.get(id) !== s) audit('edited', lab); });
-      prev.forEach((s, id) => { if (!cur.has(id)) { const o = JSON.parse(s); audit('deleted', o.name + ' @ ' + o.project + ' ' + o.date); } });
+      prev.forEach((s, id) => { if (!cur.has(id)) { const o = JSON.parse(s); audit('deleted', o.name + ' @ ' + o.project + ' ' + o.date); queueDel(id); } });
       prev = cur; const r = origSet(k, v); sync(); return r;
     }
     if (k === WORKERS_KEY && isForeman) { workers.forEach(w => { if (!pw.has(w.id)) { w.by = 'foreman'; post({ type: 'addWorker', worker: w }); } }); v = JSON.stringify(workers); }
@@ -209,18 +209,22 @@ html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
   /* ---------- reports + overtime ---------- */
   function openReports() {
     const m = today().slice(0, 7);
-    dlg.innerHTML = `<h3>Reports &amp; Overtime</h3><div class="row"><div><label>From</label><input type="date" id="rFrom" value="${m}-01"></div><div><label>To</label><input type="date" id="rTo" value="${today()}"></div><div><button id="rGo">Show</button></div></div><div class="scroll" id="rOut"></div><div class="row"><button class="btn-sec" id="rCsv" style="width:auto">Export CSV</button><button class="btn-sec" id="rAud" style="width:auto">View audit trail</button><button class="btn-sec" id="rX" style="width:auto">Close</button></div>`;
+    dlg.innerHTML = `<h3>Reports &amp; Overtime</h3><div class="row"><div><label>From</label><input type="date" id="rFrom" value="${m}-01"></div><div><label>To</label><input type="date" id="rTo" value="${today()}"></div><div><label>Project</label><select id="rP"></select></div><div><label>Foreman</label><select id="rF"></select></div><div><button id="rGo" style="width:auto">Show</button> <button class="btn-sec admin-only" id="rRef" style="width:auto">Refresh from Sheet</button></div></div><div class="scroll" id="rOut"></div><div class="row"><button class="btn-sec" id="rCsv" style="width:auto">Export CSV</button><button class="btn-sec" id="rAud" style="width:auto">View audit trail</button><button class="btn-sec" id="rX" style="width:auto">Close</button></div>`;
     let rows = [];
     const run = () => {
       const f = $('rFrom').value, t = $('rTo').value, ot = get(K.ot, 8), by = {};
-      logs.filter(l => l.date >= f && l.date <= t).forEach(l => {
+      logs.filter(l => l.date >= f && l.date <= t && (!$('rP').value || l.project === $('rP').value) && (!$('rF').value || (l.by || '') === $('rF').value)).forEach(l => {
         const w = by[l.empId] = by[l.empId] || { id: l.empId, name: l.name, days: {}, abs: new Set() };
         if (getEntryStatus(l) === 'absent') w.abs.add(l.date); else w.days[l.date] = (w.days[l.date] || 0) + (calculateDurationSeconds(l) || 0) / 3600;
       });
       rows = Object.values(by).map(w => { const d = Object.values(w.days); const tot = d.reduce((a, b) => a + b, 0), o = d.reduce((a, b) => a + Math.max(0, b - ot), 0); return [w.id, w.name, d.length, w.abs.size, tot.toFixed(2), (tot - o).toFixed(2), o.toFixed(2)]; }).sort((a, b) => b[6] - a[6]);
       $('rOut').innerHTML = '<table><tr><th>ID</th><th>Name</th><th>Days</th><th>Absent</th><th>Hours</th><th>Regular</th><th>OT (&gt;' + ot + 'h/day)</th></tr>' + (rows.map(r => '<tr>' + r.map(c => '<td>' + esc(c) + '</td>').join('') + '</tr>').join('') || '<tr><td colspan=7>No records in range.</td></tr>') + '</table>';
     };
-    $('rGo').onclick = run; $('rX').onclick = () => dlg.close(); run();
+    const fill = (id, vals) => { const keep = $(id).value; $(id).innerHTML = '<option value="">All</option>' + [...new Set(vals.filter(Boolean))].sort().map(v => '<option>' + esc(v) + '</option>').join(''); $(id).value = keep; };
+    const refill = () => { fill('rP', logs.map(l => l.project)); fill('rF', logs.map(l => l.by)); };
+    $('rGo').onclick = run; $('rP').onchange = run; $('rF').onchange = run; $('rX').onclick = () => dlg.close(); refill(); run();
+    $('rRef').onclick = async () => { $('rOut').textContent = 'Loading from Sheet...'; await pullLogs($('rFrom').value); refill(); run(); };
+    if (!isForeman) pullLogs($('rFrom').value).then(n => { if (n) { refill(); run(); } });
     $('rCsv').onclick = () => downloadBlob('\ufeffID,Name,Days,Absent,Hours,Regular,OT\n' + rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n'), 'report-' + $('rFrom').value + '_' + $('rTo').value + '.csv', 'text/csv');
     $('rAud').onclick = () => { $('rOut').innerHTML = '<table><tr><th>When</th><th>By</th><th>Action</th><th>Detail</th></tr>' + get(K.audit, []).slice(0, 200).map(a => '<tr><td>' + esc(new Date(a.t).toLocaleString()) + '</td><td>' + esc(a.u || '') + '</td><td>' + esc(a.a) + '</td><td>' + esc(a.d) + '</td></tr>').join('') + '</table>'; };
     dlg.showModal();
@@ -234,12 +238,14 @@ html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
     <div class="row"><div><label>Google Sheets sync URL (optional, free - see README)</label><input type="url" id="sUrl" value="${esc(get(K.url, ''))}" placeholder="https://script.google.com/macros/s/.../exec"></div></div>
     <div class="admin-only"><label>Foremen (one per line: Name  or  Name:PIN)</label><textarea id="sFm" rows="4" style="width:100%">${esc(get('att_foremen_raw', ''))}</textarea></div>
     ${isForeman ? '<div><button class="btn-sec" id="sSw" style="width:auto">Switch user (' + esc(who()) + ')</button></div>' : ''}
+    <div class="admin-only"><button class="btn-sec" id="sResend" style="width:auto">Resend all records to Sheet</button> <small>Use after clearing the Logs tab.</small></div>
     <div class="admin-only"><button class="btn-sec" id="sLink" style="width:auto">Copy foreman link</button> <small>One link for foremen: opens in foreman mode with sync already set.</small></div>
     <div class="admin-only"><label>Closed days (tap to reopen)</label><div>${days.slice(-14).map(d => `<button class="btn-mini" data-d="${d}" style="margin:2px">${d}</button>`).join(' ') || '<small>None</small>'}</div></div>
     <p style="font-size:.8rem;color:var(--muted)">iPhone: Share &rarr; Add to Home Screen. Android/Chrome: use the Install App button or browser menu.</p>
     <div class="row"><button id="sSave" style="width:auto">Save</button><button class="btn-sec" id="sX" style="width:auto">Cancel</button></div>`;
     dlg.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { put(K.lock, get(K.lock, []).filter(x => x !== b.dataset.d)); b.remove(); status(); });
     $('sX').onclick = () => dlg.close();
+    $('sResend').onclick = () => { put(K.hashes, {}); sync(); alert('Resending all records to the Sheet.'); };
     if ($('sSw')) $('sSw').onclick = () => { put('att_who', ''); dlg.close(); askWho(); };
     $('sLink').onclick = () => {
       const u = $('sUrl').value.trim(); if (!u) return alert('Paste and save the Google Sheets sync URL first.');
@@ -307,7 +313,7 @@ html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
     } else { put(RK.dirty, true); clearTimeout(rosterTimer); rosterTimer = setTimeout(pushRoster, 2000); }
     return res;
   };
-  const tick = () => { pull(); pushPending(); pushRoster(); };
+  const tick = () => { pull(); pushPending(); pushRoster(); flushDeletes(); pullLogs(); };
   addEventListener('online', tick); document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
   setInterval(tick, 180000); setTimeout(tick, 1500);
 
@@ -363,6 +369,41 @@ html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
     if (!isForeman) { put(RK.dirty, true); pushRoster(); }
     sync(); showToast('Project names cleaned up.');
   })();
+
+  /* ---------- admin: pull every foreman's records from the Sheet ---------- */
+  const DEL = 'att_deleted_ids';
+  function queueDel(id) { const d = get(DEL, []); d.push(String(id)); put(DEL, d); setTimeout(flushDeletes, 2000); }
+  async function flushDeletes() {
+    const d = get(DEL, []); if (!d.length || !surl() || !navigator.onLine) return;
+    try { await postJson({ deleteLogs: d }); put(DEL, []); } catch (e) {}
+  }
+  const FIELDS = ['date', 'project', 'empId', 'name', 'role', 'status', 'checkIn', 'checkOut', 'remarks', 'by'];
+  async function pullLogs(from) {
+    if (isForeman || !surl() || !navigator.onLine) return 0;
+    from = from || new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
+    let r; try { r = await (await fetch(surl() + '?action=logs&from=' + from + '&_=' + Date.now())).json(); } catch (e) { return 0; }
+    if (!r || !r.ok || !Array.isArray(r.logs)) return 0;
+    const done = get(K.hashes, {}), pendDel = new Set(get(DEL, [])), seen = new Set(r.logs.map(x => String(x.id)));
+    let next = logs.slice(), changed = 0;
+    r.logs.forEach(x => {
+      const id = String(x.id); if (pendDel.has(id)) return;
+      const i = next.findIndex(l => l.id === id);
+      if (i < 0) {
+        const o = { id }; FIELDS.forEach(k => o[k] = x[k]);
+        if (x.gps && x.gps.indexOf(',') > 0) { const p = x.gps.split(','); o.gps = { lat: +p[0], lng: +p[1] }; }
+        next.unshift(o); done[id] = hash(JSON.stringify(o)); changed++; return;
+      }
+      const l = next[i]; if (done[id] !== hash(JSON.stringify(l))) return;       /* unsynced local change wins */
+      const m = Object.assign({}, l); FIELDS.forEach(k => { if (x[k] !== undefined && !(x[k] === '' && l[k] === undefined)) m[k] = x[k]; });
+      if (JSON.stringify(m) !== JSON.stringify(l)) { next[i] = m; done[id] = hash(JSON.stringify(m)); changed++; }
+    });
+    if (r.logs.length) next = next.filter(l => { const gone = l.date >= from && done[l.id] && !seen.has(String(l.id)); if (gone) { delete done[l.id]; changed++; } return !gone; });
+    if (!changed) return 0;
+    logs = next; localStorage.setItem(LOGS_KEY, JSON.stringify(logs)); put(K.hashes, done);
+    prev = new Map(logs.map(l => [l.id, JSON.stringify(l)])); renderLogs(); checkOpen();
+    return changed;
+  }
+  setTimeout(() => flushDeletes(), 4000);
 
   status();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
