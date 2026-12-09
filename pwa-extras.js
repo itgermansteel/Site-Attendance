@@ -10,13 +10,7 @@
   const today = () => getLocalDateStr();
   const qs = new URLSearchParams(location.search);
   if (qs.get('sync')) put(K.url, qs.get('sync'));
-  if (qs.has('foreman')) put('att_role', qs.get('foreman') === '1' ? 'foreman' : 'admin');
-  const isForeman = get('att_role', 'admin') === 'foreman';
-  if (isForeman) fetch('manifest.json').then(r => r.json()).then(m => {   /* installed icon keeps foreman mode + sync link */
-    m.start_url = location.href; m.scope = new URL('./', location.href).href;
-    m.icons = m.icons.map(i => Object.assign({}, i, { src: new URL(i.src, location.href).href }));
-    const l = document.querySelector('link[rel=manifest]'); if (l) l.href = URL.createObjectURL(new Blob([JSON.stringify(m)], { type: 'application/manifest+json' }));
-  }).catch(() => {});
+  const isForeman = /foreman(\.html)?\/?$/i.test(location.pathname);   /* foreman.html = foreman copy, index.html = admin */
 
   if (isForeman) {
     document.body.classList.add('is-foreman-copy');
@@ -249,7 +243,7 @@ html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
     if ($('sSw')) $('sSw').onclick = () => { put('att_who', ''); dlg.close(); askWho(); };
     $('sLink').onclick = () => {
       const u = $('sUrl').value.trim(); if (!u) return alert('Paste and save the Google Sheets sync URL first.');
-      const link = location.origin + location.pathname + '?foreman=1&sync=' + encodeURIComponent(u);
+      const link = location.origin + location.pathname.replace(/[^/]*$/, '') + 'foreman.html?sync=' + encodeURIComponent(u);
       (navigator.clipboard ? navigator.clipboard.writeText(link).then(() => alert('Foreman link copied. Send it by WhatsApp or SMS.')) : Promise.reject()).catch(() => prompt('Copy this foreman link:', link));
     };
     $('sSave').onclick = () => { put(K.ot, +$('sOt').value || 8); put(K.max, +$('sMax').value || 12); put(K.gps, $('sGps').checked); put(K.url, $('sUrl').value.trim());
@@ -324,7 +318,20 @@ html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
   const whoChip = document.createElement('span'); whoChip.className = 'px-chip'; whoChip.style.marginLeft = '8px'; chip.after(whoChip);
   function showWho() { whoChip.textContent = isForeman ? 'User: ' + get('att_who', '-') : 'Admin'; }
   function askWho() {
-    showWho(); if (!isForeman || get('att_who', '')) return;
+    showWho(); if (!isForeman) return;
+    if (!surl()) {   /* iPhone home-screen apps start with empty storage: paste the setup link once */
+      wd.dataset.n = 'setup';
+      wd.innerHTML = '<h3>Connect to your company list</h3><label>Paste the setup link your admin sent you</label><input type="text" id="wS" placeholder="https://...foreman.html?sync=..."><div class="row"><button id="wGo2" style="width:auto">Connect</button></div>';
+      $('wGo2').onclick = () => {
+        const v = $('wS').value.trim(); let u = '';
+        try { u = new URL(v).searchParams.get('sync') || ''; } catch (e) {}
+        if (!u && /^https:\/\/script\.google\.com\//.test(v)) u = v;
+        if (!u) return alert('That link has no sync address. Ask your admin to copy the foreman link again.');
+        put(K.url, u); wd.close(); tick(); setTimeout(askWho, 2500);
+      };
+      if (!wd.open) wd.showModal(); return;
+    }
+    if (get('att_who', '')) return;
     const L = get('att_foremen_list', []);
     if (!wd.open || wd.dataset.n !== String(L.length)) {
       wd.dataset.n = L.length;
@@ -341,6 +348,21 @@ html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
     if (!wd.open) wd.showModal();
   }
   askWho();
+
+  /* ---------- one-time repair: "X - X" doubled project names (from an import) ---------- */
+  (function fixDoubled() {
+    const dd = t => { const m = typeof t === 'string' && t.match(/^([\s\S]+) - \1$/); return m ? m[1] : t; };
+    const np = [...new Set(projects.map(dd))];
+    const lg = logs.filter(l => dd(l.project) !== l.project);
+    const last = safeStorageGet(LAST_PROJ_KEY);
+    if (np.length === projects.length && !lg.length && dd(last) === last && projects.every((p, i) => p === np[i])) return;
+    projects = np; localStorage.setItem(PROJECTS_KEY, JSON.stringify(np));
+    if (lg.length) { logs.forEach(l => { l.project = dd(l.project); }); localStorage.setItem(LOGS_KEY, JSON.stringify(logs)); prev = new Map(logs.map(l => [l.id, JSON.stringify(l)])); }
+    if (last) localStorage.setItem(LAST_PROJ_KEY, dd(last));
+    renderProjects(); renderLogs(); renderWorkerChecklist();
+    if (!isForeman) { put(RK.dirty, true); pushRoster(); }
+    sync(); showToast('Project names cleaned up.');
+  })();
 
   status();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});

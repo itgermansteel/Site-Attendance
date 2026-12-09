@@ -7,7 +7,7 @@
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="mobile-web-app-title" content="Attendance" />
+  <meta name="apple-mobile-web-app-title" content="Attendance" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <script src="xlsx.full.min.js"></script>
   <style>
@@ -1217,7 +1217,11 @@
         const nameKey = keys.find(k => /name|project|site|title/i.test(k));
         const code = codeKey ? String(row[codeKey]).trim() : '';
         const name = nameKey ? String(row[nameKey]).trim() : '';
-        const label = code && name ? `${code} - ${name}` : (name || code);
+        let label = name || code;
+        if (code && name) {   /* avoid doubling when one column already holds "CODE - Name" */
+          const c = code.toLowerCase(), n = name.toLowerCase();
+          label = n.includes(c) ? name : (c.includes(n) ? code : `${code} - ${name}`);
+        }
         if (!label) return;
         if (!projects.some(p => p.toLowerCase() === label.toLowerCase())) {
           projects.push(label);
