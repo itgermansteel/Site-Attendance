@@ -58,7 +58,7 @@ html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
   const chipHost = document.querySelector('.clock');
   const chip = document.createElement('span'); chip.className = 'px-chip'; chip.style.marginLeft = '8px'; chipHost.after(chip);
   const lockBtn = mk('', toggleLockToday);
-  mk('Reports', openReports); mk('Backup', backup); mk('Restore', () => $('pxRestore').click(), 'admin-only');
+  mk('Reports', openReports); mk('Users', openUsers, 'admin-only'); mk('Backup', backup); mk('Restore', () => $('pxRestore').click(), 'admin-only');
   mk('Settings', openSettings);
   const TH = ['auto', 'light', 'dark'], applyTheme = () => { const t = get('att_theme', 'auto'); if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t); themeBtn.textContent = 'Theme: ' + t[0].toUpperCase() + t.slice(1); };
   const themeBtn = mk('', () => { put('att_theme', TH[(TH.indexOf(get('att_theme', 'auto')) + 1) % 3]); applyTheme(); }); applyTheme();
@@ -170,7 +170,7 @@ html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
 
   /* ---------- backup / restore ---------- */
   function backup() {
-    const o = { app: 'site-attendance', v: 6, at: new Date().toISOString(), projects, workers, logs, audit: get(K.audit, []), locked: get(K.lock, []) };
+    const o = { app: 'site-attendance', v: 6, at: new Date().toISOString(), projects, workers, logs, audit: get(K.audit, []), locked: get(K.lock, []), users: get('att_users', []).map(u => ({ id: u.id, n: u.n, ph: u.ph || '' })) };
     downloadBlob(JSON.stringify(o, null, 1), 'attendance-backup-' + today() + '.json', 'application/json');
   }
   function restore(ev) {
@@ -183,6 +183,7 @@ html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
         localStorage.setItem(PROJECTS_KEY, JSON.stringify(mergeBy(projects, o.projects || [], x => JSON.stringify(x))));
         localStorage.setItem(WORKERS_KEY, JSON.stringify(mergeBy(workers, o.workers || [], x => x.id)));
         localStorage.setItem(LOGS_KEY, JSON.stringify(mergeBy(logs, o.logs || [], x => x.id)));
+        const um = mergeBy(get('att_users', []), o.users || [], x => x.id); put('att_users', um); put('att_foremen_list', um.map(u => ({ id: u.id, n: u.n, ph: u.ph || '' })));
         put(K.lock, [...new Set([...get(K.lock, []), ...(o.locked || [])])]); localStorage.removeItem('att_known_ids'); location.reload();
       } catch (e) { alert('That file is not a valid attendance backup.'); }
     };
@@ -236,7 +237,7 @@ html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
     dlg.innerHTML = `<h3>Settings</h3><div class="row"><div><label>Daily overtime after (hours)</label><input type="number" id="sOt" value="${get(K.ot, 8)}" min="1" step="0.5"></div><div><label>Warn if checked in longer than (hours)</label><input type="number" id="sMax" value="${get(K.max, 12)}" min="1"></div></div>
     <label><input type="checkbox" id="sGps" ${get(K.gps, false) ? 'checked' : ''} style="width:auto;min-height:0"> Stamp GPS location on new punches (asks phone permission)</label>
     <div class="row"><div><label>Google Sheets sync URL (optional, free - see README)</label><input type="url" id="sUrl" value="${esc(get(K.url, ''))}" placeholder="https://script.google.com/macros/s/.../exec"></div></div>
-    <div class="admin-only"><label>Foremen (one per line: Name  or  Name:PIN)</label><textarea id="sFm" rows="4" style="width:100%">${esc(get('att_foremen_raw', ''))}</textarea></div>
+    <div class="admin-only"><button class="btn-sec" id="sUsers" style="width:auto">Manage foremen / users</button></div>
     ${isForeman ? '<div><button class="btn-sec" id="sSw" style="width:auto">Switch user (' + esc(who()) + ')</button></div>' : ''}
     <div class="admin-only"><button class="btn-sec" id="sResend" style="width:auto">Resend all records to Sheet</button> <small>Use after clearing the Logs tab.</small></div>
     <div class="admin-only"><button class="btn-sec" id="sLink" style="width:auto">Copy foreman link</button> <small>One link for foremen: opens in foreman mode with sync already set.</small></div>
@@ -245,15 +246,15 @@ html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
     <div class="row"><button id="sSave" style="width:auto">Save</button><button class="btn-sec" id="sX" style="width:auto">Cancel</button></div>`;
     dlg.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { put(K.lock, get(K.lock, []).filter(x => x !== b.dataset.d)); b.remove(); status(); });
     $('sX').onclick = () => dlg.close();
+    $('sUsers').onclick = () => { dlg.close(); openUsers(); };
     $('sResend').onclick = () => { put(K.hashes, {}); sync(); alert('Resending all records to the Sheet.'); };
-    if ($('sSw')) $('sSw').onclick = () => { put('att_who', ''); dlg.close(); askWho(); };
+    if ($('sSw')) $('sSw').onclick = () => { put('att_who', ''); put('att_whoid', ''); put('att_whoph', ''); dlg.close(); askWho(); };
     $('sLink').onclick = () => {
       const u = $('sUrl').value.trim(); if (!u) return alert('Paste and save the Google Sheets sync URL first.');
       const link = location.origin + location.pathname.replace(/[^/]*$/, '') + 'foreman.html?sync=' + encodeURIComponent(u);
       (navigator.clipboard ? navigator.clipboard.writeText(link).then(() => alert('Foreman link copied. Send it by WhatsApp or SMS.')) : Promise.reject()).catch(() => prompt('Copy this foreman link:', link));
     };
     $('sSave').onclick = () => { put(K.ot, +$('sOt').value || 8); put(K.max, +$('sMax').value || 12); put(K.gps, $('sGps').checked); put(K.url, $('sUrl').value.trim());
-      if (!isForeman) { const raw = $('sFm').value; put('att_foremen_raw', raw); put('att_foremen_list', raw.split('\n').map(x => x.trim()).filter(Boolean).map(x => { const i = x.lastIndexOf(':'); return i > 0 ? { n: x.slice(0, i).trim(), ph: hash('pin' + x.slice(i + 1).trim()) } : { n: x, ph: '' }; })); }
       dlg.close(); getPos(); status(); checkOpen(); sync(); if (!isForeman) { put('att_rdirty', true); pushRoster(); } pull(); };
     dlg.showModal();
   }
@@ -292,7 +293,7 @@ html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
     if (!isForeman && get(RK.dirty, false)) return pushRoster();
     let r; try { r = await (await fetch(surl() + '?action=roster&_=' + Date.now())).json(); } catch (e) { return; }
     if (!r || !r.ts || !Array.isArray(r.workers)) return;           /* nothing published yet */
-    if (isForeman && Array.isArray(r.foremen)) { put('att_foremen_list', r.foremen); askWho(); }
+    if (isForeman && Array.isArray(r.foremen)) { put('att_foremen_list', r.foremen); checkAccess(); askWho(); }
     let np, nw;
     if (isForeman) {
       const pend = get(RK.pend, []);
@@ -338,22 +339,51 @@ html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
       if (!wd.open) wd.showModal(); return;
     }
     if (get('att_who', '')) return;
-    const L = get('att_foremen_list', []);
-    if (!wd.open || wd.dataset.n !== String(L.length)) {
-      wd.dataset.n = L.length;
-      wd.innerHTML = '<h3>Foreman sign-in (first time only)</h3>' + (L.length
-        ? '<label>Your name</label><select id="wN">' + L.map((f, i) => '<option value="' + i + '">' + esc(f.n) + '</option>').join('') + '</select><label>PIN</label><input type="password" id="wP" inputmode="numeric" placeholder="PIN given by admin">'
-        : '<label>Your name</label><input type="text" id="wT" placeholder="Full name">') + '<div class="row"><button id="wGo" style="width:auto">Continue</button></div>';
+    const L = get('att_foremen_list', []), msg = wd.dataset.msg || '';
+    if (!wd.open || wd.dataset.n !== String(L.length) + msg) {
+      wd.dataset.n = String(L.length) + msg;
+      wd.innerHTML = '<h3>Foreman sign-in</h3>' + (msg ? '<p style="color:#b91c1c">' + esc(msg) + '</p>' : '') + (L.length
+        ? '<label>Your ID</label><input type="text" id="wI" autocapitalize="off" autocomplete="off"><label>PIN (if you were given one)</label><input type="password" id="wP" inputmode="numeric">'
+        : '<p>No users have been set up yet. Ask your admin, then tap Retry.</p>') + '<div class="row"><button id="wGo" style="width:auto">' + (L.length ? 'Sign in' : 'Retry') + '</button></div>';
       $('wGo').onclick = () => {
-        let name;
-        if (L.length) { const f = L[+$('wN').value]; if (f.ph && hash('pin' + $('wP').value.trim()) !== f.ph) return alert('Wrong PIN.'); name = f.n; }
-        else { name = $('wT').value.trim(); if (name.length < 2) return alert('Please enter your name.'); }
-        put('att_who', name); wd.close(); showWho(); audit('signed-in', name);
+        if (!L.length) { tick(); return void setTimeout(askWho, 2500); }
+        const id = $('wI').value.trim().toLowerCase(), f = L.find(x => String(x.id || x.n).toLowerCase() === id);
+        if (!f) return alert('ID not found. Check with your admin.');
+        if (f.ph && hash('pin' + $('wP').value.trim()) !== f.ph) return alert('Wrong PIN.');
+        put('att_who', f.n); put('att_whoid', String(f.id || f.n)); put('att_whoph', f.ph || ''); wd.dataset.msg = '';
+        wd.close(); showWho(); audit('signed-in', f.n + ' (' + (f.id || f.n) + ')');
       };
     }
     if (!wd.open) wd.showModal();
   }
+  function checkAccess() {   /* removed or changed users are signed out when their phone next connects */
+    const id = get('att_whoid', ''); if (!isForeman || !id) return;
+    const f = get('att_foremen_list', []).find(x => String(x.id || x.n).toLowerCase() === id.toLowerCase());
+    if (f && (f.ph || '') === get('att_whoph', '')) return;
+    put('att_who', ''); put('att_whoid', ''); put('att_whoph', '');
+    wd.dataset.msg = f ? 'Your PIN was changed. Please sign in again.' : 'Your access was removed. Contact your admin.'; wd.dataset.n = '';
+  }
   askWho();
+
+  /* ---------- admin: manage foremen / users ---------- */
+  function saveUsers(a) { put('att_users', a); put('att_foremen_list', a.map(u => ({ id: u.id, n: u.n, ph: u.ph || '' }))); put(RK.dirty, true); pushRoster(); }
+  function openUsers() {
+    const a = get('att_users', []), st = {};
+    logs.forEach(l => { if (!l.by) return; const x = st[l.by] = st[l.by] || { c: 0, d: '' }; x.c++; if (l.date > x.d) x.d = l.date; });
+    dlg.innerHTML = '<h3>Foremen / Users: ' + a.length + '</h3><div class="scroll"><table><tr><th>ID</th><th>Name</th><th>PIN</th><th>Records</th><th>Last active</th><th></th></tr>' +
+      (a.map((u, i) => '<tr><td>' + esc(u.id) + '</td><td>' + esc(u.n) + '</td><td>' + (u.ph ? 'Set' : 'None') + '</td><td>' + ((st[u.n] || {}).c || 0) + '</td><td>' + esc((st[u.n] || {}).d || '-') + '</td><td style="white-space:nowrap"><button class="btn-mini" data-p="' + i + '">Reset PIN</button> <button class="btn-mini" data-r="' + i + '">Remove</button></td></tr>').join('') || '<tr><td colspan="6">No users yet. Add one below.</td></tr>') +
+      '</table></div><h3 style="margin-top:14px">Add user</h3><div class="row"><div><label>ID</label><input type="text" id="uI"></div><div><label>Name</label><input type="text" id="uN"></div><div><label>PIN (optional)</label><input type="text" id="uP"></div></div><div class="row"><button id="uAdd" style="width:auto">Add user</button><button class="btn-sec" id="uX" style="width:auto">Close</button></div><small>Foremen can only record after signing in with their ID (and PIN). A removed user is signed out the next time their phone connects to the internet.</small>';
+    $('uX').onclick = () => dlg.close();
+    $('uAdd').onclick = () => {
+      const id = $('uI').value.trim(), n = $('uN').value.trim(), pin = $('uP').value.trim();
+      if (!id || !n) return alert('Enter an ID and a name.');
+      if (a.some(u => String(u.id).toLowerCase() === id.toLowerCase())) return alert('That ID already exists.');
+      a.push({ id, n, pin, ph: pin ? hash('pin' + pin) : '' }); saveUsers(a); openUsers();
+    };
+    dlg.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const u = a[+b.dataset.r]; if (confirm('Remove ' + u.n + ' (' + u.id + ')? They will be signed out.')) { a.splice(+b.dataset.r, 1); saveUsers(a); openUsers(); } });
+    dlg.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const u = a[+b.dataset.p], p = prompt('New PIN for ' + u.n + ' (leave empty for no PIN):', ''); if (p === null) return; u.pin = p.trim(); u.ph = u.pin ? hash('pin' + u.pin) : ''; saveUsers(a); openUsers(); });
+    if (!dlg.open) dlg.showModal();
+  }
 
   /* ---------- one-time repair: "X - X" doubled project names (from an import) ---------- */
   (function fixDoubled() {
