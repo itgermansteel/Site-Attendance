@@ -8,7 +8,15 @@
   const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const today = () => getLocalDateStr();
-  const isForeman = new URLSearchParams(location.search).get('foreman') === '1';
+  const qs = new URLSearchParams(location.search);
+  if (qs.get('sync')) put(K.url, qs.get('sync'));
+  if (qs.has('foreman')) put('att_role', qs.get('foreman') === '1' ? 'foreman' : 'admin');
+  const isForeman = get('att_role', 'admin') === 'foreman';
+  if (isForeman) fetch('manifest.json').then(r => r.json()).then(m => {   /* installed icon keeps foreman mode + sync link */
+    m.start_url = location.href; m.scope = new URL('./', location.href).href;
+    m.icons = m.icons.map(i => Object.assign({}, i, { src: new URL(i.src, location.href).href }));
+    const l = document.querySelector('link[rel=manifest]'); if (l) l.href = URL.createObjectURL(new Blob([JSON.stringify(m)], { type: 'application/manifest+json' }));
+  }).catch(() => {});
 
   if (isForeman) {
     document.body.classList.add('is-foreman-copy');
@@ -43,8 +51,8 @@ html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
   #pxBanner button{width:auto;display:inline-block;margin-left:8px;padding:5px 10px;font-size:.8rem}
   .px-chip{font-size:.72rem;font-weight:700;padding:3px 9px;border-radius:999px;background:#e2e8f0;color:#334155}
   .px-chip.ok{background:#dcfce7;color:#166534}.px-chip.warn{background:#fee2e2;color:#991b1b}
-  #pxDlg{border:1px solid var(--border);border-radius:12px;padding:18px;max-width:760px;width:94vw;background:var(--card);color:var(--text)}
-  #pxDlg::backdrop{background:rgba(15,23,42,.55)} #pxDlg h3{margin:0 0 10px}
+  #pxDlg,#pxWho{border:1px solid var(--border);border-radius:12px;padding:18px;max-width:760px;width:94vw;background:var(--card);color:var(--text)}
+  #pxDlg::backdrop,#pxWho::backdrop{background:rgba(15,23,42,.55)} #pxDlg h3,#pxWho h3{margin:0 0 10px}
   #pxDlg table{width:100%;border-collapse:collapse;font-size:.85rem} #pxDlg th,#pxDlg td{padding:6px 8px;border-bottom:1px solid var(--border);text-align:left}
   #pxDlg .row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:flex-end} #pxDlg .row>div{flex:1;min-width:140px}
   #pxDlg .scroll{max-height:45vh;overflow:auto}`;
@@ -103,18 +111,57 @@ html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
   getPos(); setInterval(getPos, 120000);
   document.addEventListener('pointerdown', e => { if (e.target.closest('.actions-row,.quick-add-panel')) getPos(); }, true);
   let prev = new Map(logs.map(l => [l.id, JSON.stringify(l)]));
-  function audit(a, d) { const t = get(K.audit, []); t.unshift({ t: new Date().toISOString(), a, d }); put(K.audit, t.slice(0, 1500)); }
+  function audit(a, d) { const t = get(K.audit, []); t.unshift({ t: new Date().toISOString(), u: who(), a, d }); put(K.audit, t.slice(0, 1500)); }
   const origSet = window.safeStorageSet;
   window.safeStorageSet = function (k, v) {
     if (k === LOGS_KEY) {
-      if (pos) logs.forEach(l => { if (!prev.has(l.id) && !l.gps) l.gps = pos; });
+      logs.forEach(l => { if (!prev.has(l.id)) { if (pos && !l.gps) l.gps = pos; if (!l.by) l.by = who(); } });
       v = JSON.stringify(logs); const cur = new Map(logs.map(l => [l.id, JSON.stringify(l)]));
       cur.forEach((s, id) => { const l = logs.find(x => x.id === id), lab = l.name + ' @ ' + l.project + ' ' + l.date; if (!prev.has(id)) audit('added', lab); else if (prev.get(id) !== s) audit('edited', lab); });
       prev.forEach((s, id) => { if (!cur.has(id)) { const o = JSON.parse(s); audit('deleted', o.name + ' @ ' + o.project + ' ' + o.date); } });
       prev = cur; const r = origSet(k, v); sync(); return r;
     }
-    return origSet(k, v);
+    if (k === WORKERS_KEY && isForeman) { workers.forEach(w => { if (!pw.has(w.id)) { w.by = 'foreman'; post({ type: 'addWorker', worker: w }); } }); v = JSON.stringify(workers); }
+    const r2 = origSet(k, v);
+    if (k === PROJECTS_KEY || k === WORKERS_KEY) { pw = new Set(workers.map(w => w.id)); if (!isForeman && !pulling) { put('att_rdirty', true); pushRoster(); } }
+    return r2;
   };
+
+  /* ---------- roster sync: master -> foremen via the Google Sheet ---------- */
+  let pw = new Set(workers.map(w => w.id)), rt = null, pulling = false;
+  function post(b) { const u = get(K.url, ''); if (!u || !navigator.onLine) return Promise.resolve(false); return fetch(u, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(b) }).then(() => true).catch(() => false); }
+  function pushRoster() {
+    if (isForeman || pulling || (!projects.length && !workers.length)) return;
+    clearTimeout(rt); rt = setTimeout(async () => { if (await postJson({ type: 'roster', projects, workers })) put('att_rdirty', false); }, 2000);
+  }
+  function applyRoster(sp, sw) {
+    if (JSON.stringify([sp, sw]) === JSON.stringify([projects, workers])) return;
+    pulling = true; const sel = $('projectSelect').value;
+    projects = sp; workers = sw; origSet(PROJECTS_KEY, JSON.stringify(projects)); origSet(WORKERS_KEY, JSON.stringify(workers)); pw = new Set(workers.map(w => w.id));
+    [...selectedWorkerIds].forEach(id => { if (!workers.some(w => w.id === id)) selectedWorkerIds.delete(id); });
+    ['renderProjects', 'renderWorkers', 'renderWorkerChecklist'].forEach(f => { try { window[f](); } catch (e) {} });
+    if (sel && [...$('projectSelect').options].some(o => o.value === sel)) $('projectSelect').value = sel;
+    pulling = false; showToast('Projects / workers list updated');
+  }
+  async function pull() {
+    const u = get(K.url, ''); if (!u || !navigator.onLine || pulling) return;
+    if (!isForeman && get('att_rdirty', false)) return pushRoster();
+    try {
+      const r = await fetch(u + (u.includes('?') ? '&' : '?') + 't=' + Date.now()), d = await r.json(); if (!d || !Array.isArray(d.workers)) return;
+      let sw = d.workers, sp = d.projects || [];
+      if (isForeman) {
+        const ids = new Set(sw.map(w => w.id)), conf = get('att_conf', []), keep = [];
+        workers.filter(w => w.by === 'foreman').forEach(w => { if (ids.has(w.id)) { if (!conf.includes(w.id)) conf.push(w.id); } else if (!conf.includes(w.id)) { keep.push(w); post({ type: 'addWorker', worker: w }); } });
+        put('att_conf', conf); sw = sw.concat(keep);
+      } else {
+        const have = new Set(workers.map(w => w.id)), add = sw.filter(w => w.by === 'foreman' && !have.has(w.id));
+        if (!add.length) return; sw = workers.concat(add); sp = projects;
+      }
+      applyRoster(sp, sw);
+    } catch (e) {}
+  }
+  if (!isForeman && get(K.url, '') && !get('att_rseeded', false)) { put('att_rseeded', true); put('att_rdirty', true); pushRoster(); }
+  pull(); setInterval(pull, 90000); addEventListener('online', pull); document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
 
   /* ---------- open-shift warning ---------- */
   function checkOpen() {
@@ -142,7 +189,7 @@ html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
         localStorage.setItem(PROJECTS_KEY, JSON.stringify(mergeBy(projects, o.projects || [], x => JSON.stringify(x))));
         localStorage.setItem(WORKERS_KEY, JSON.stringify(mergeBy(workers, o.workers || [], x => x.id)));
         localStorage.setItem(LOGS_KEY, JSON.stringify(mergeBy(logs, o.logs || [], x => x.id)));
-        put(K.lock, [...new Set([...get(K.lock, []), ...(o.locked || [])])]); location.reload();
+        put(K.lock, [...new Set([...get(K.lock, []), ...(o.locked || [])])]); localStorage.removeItem('att_known_ids'); location.reload();
       } catch (e) { alert('That file is not a valid attendance backup.'); }
     };
     r.readAsText(f); ev.target.value = '';
@@ -181,7 +228,7 @@ html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
     };
     $('rGo').onclick = run; $('rX').onclick = () => dlg.close(); run();
     $('rCsv').onclick = () => downloadBlob('\ufeffID,Name,Days,Absent,Hours,Regular,OT\n' + rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n'), 'report-' + $('rFrom').value + '_' + $('rTo').value + '.csv', 'text/csv');
-    $('rAud').onclick = () => { $('rOut').innerHTML = '<table><tr><th>When</th><th>Action</th><th>Detail</th></tr>' + get(K.audit, []).slice(0, 200).map(a => '<tr><td>' + esc(new Date(a.t).toLocaleString()) + '</td><td>' + esc(a.a) + '</td><td>' + esc(a.d) + '</td></tr>').join('') + '</table>'; };
+    $('rAud').onclick = () => { $('rOut').innerHTML = '<table><tr><th>When</th><th>By</th><th>Action</th><th>Detail</th></tr>' + get(K.audit, []).slice(0, 200).map(a => '<tr><td>' + esc(new Date(a.t).toLocaleString()) + '</td><td>' + esc(a.u || '') + '</td><td>' + esc(a.a) + '</td><td>' + esc(a.d) + '</td></tr>').join('') + '</table>'; };
     dlg.showModal();
   }
 
@@ -191,14 +238,109 @@ html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
     dlg.innerHTML = `<h3>Settings</h3><div class="row"><div><label>Daily overtime after (hours)</label><input type="number" id="sOt" value="${get(K.ot, 8)}" min="1" step="0.5"></div><div><label>Warn if checked in longer than (hours)</label><input type="number" id="sMax" value="${get(K.max, 12)}" min="1"></div></div>
     <label><input type="checkbox" id="sGps" ${get(K.gps, false) ? 'checked' : ''} style="width:auto;min-height:0"> Stamp GPS location on new punches (asks phone permission)</label>
     <div class="row"><div><label>Google Sheets sync URL (optional, free - see README)</label><input type="url" id="sUrl" value="${esc(get(K.url, ''))}" placeholder="https://script.google.com/macros/s/.../exec"></div></div>
+    <div class="admin-only"><label>Foremen (one per line: Name  or  Name:PIN)</label><textarea id="sFm" rows="4" style="width:100%">${esc(get('att_foremen_raw', ''))}</textarea></div>
+    ${isForeman ? '<div><button class="btn-sec" id="sSw" style="width:auto">Switch user (' + esc(who()) + ')</button></div>' : ''}
+    <div class="admin-only"><button class="btn-sec" id="sLink" style="width:auto">Copy foreman link</button> <small>One link for foremen: opens in foreman mode with sync already set.</small></div>
     <div class="admin-only"><label>Closed days (tap to reopen)</label><div>${days.slice(-14).map(d => `<button class="btn-mini" data-d="${d}" style="margin:2px">${d}</button>`).join(' ') || '<small>None</small>'}</div></div>
     <p style="font-size:.8rem;color:var(--muted)">iPhone: Share &rarr; Add to Home Screen. Android/Chrome: use the Install App button or browser menu.</p>
     <div class="row"><button id="sSave" style="width:auto">Save</button><button class="btn-sec" id="sX" style="width:auto">Cancel</button></div>`;
     dlg.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { put(K.lock, get(K.lock, []).filter(x => x !== b.dataset.d)); b.remove(); status(); });
     $('sX').onclick = () => dlg.close();
-    $('sSave').onclick = () => { put(K.ot, +$('sOt').value || 8); put(K.max, +$('sMax').value || 12); put(K.gps, $('sGps').checked); put(K.url, $('sUrl').value.trim()); dlg.close(); getPos(); status(); checkOpen(); sync(); };
+    if ($('sSw')) $('sSw').onclick = () => { put('att_who', ''); dlg.close(); askWho(); };
+    $('sLink').onclick = () => {
+      const u = $('sUrl').value.trim(); if (!u) return alert('Paste and save the Google Sheets sync URL first.');
+      const link = location.origin + location.pathname + '?foreman=1&sync=' + encodeURIComponent(u);
+      (navigator.clipboard ? navigator.clipboard.writeText(link).then(() => alert('Foreman link copied. Send it by WhatsApp or SMS.')) : Promise.reject()).catch(() => prompt('Copy this foreman link:', link));
+    };
+    $('sSave').onclick = () => { put(K.ot, +$('sOt').value || 8); put(K.max, +$('sMax').value || 12); put(K.gps, $('sGps').checked); put(K.url, $('sUrl').value.trim());
+      if (!isForeman) { const raw = $('sFm').value; put('att_foremen_raw', raw); put('att_foremen_list', raw.split('\n').map(x => x.trim()).filter(Boolean).map(x => { const i = x.lastIndexOf(':'); return i > 0 ? { n: x.slice(0, i).trim(), ph: hash('pin' + x.slice(i + 1).trim()) } : { n: x, ph: '' }; })); }
+      dlg.close(); getPos(); status(); checkOpen(); sync(); if (!isForeman) { put('att_rdirty', true); pushRoster(); } pull(); };
     dlg.showModal();
   }
+
+  /* ---------- live roster: admin changes reach foreman phones automatically ---------- */
+  const RK = { dirty: 'att_roster_dirty', pend: 'att_pending_workers', known: 'att_known_ids' };
+  let applying = false, rosterTimer = null, known = new Set(get(RK.known, workers.map(w => w.id)));
+  const surl = () => get(K.url, '');
+  const postJson = b => fetch(surl(), { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(b) });
+  async function pushRoster() {
+    if (isForeman || !surl() || !navigator.onLine || !get(RK.dirty, false)) return;
+    try { await postJson({ roster: { projects, workers, foremen: get('att_foremen_list', []), ts: Date.now() } }); put(RK.dirty, false); } catch (e) {}
+  }
+  async function pushPending() {
+    if (!isForeman || !surl() || !navigator.onLine) return;
+    for (const id of get(RK.pend, [])) {
+      const w = workers.find(x => x.id === id);
+      try { if (w) await postJson({ addWorker: Object.assign({}, w, { src: 'foreman' }) }); put(RK.pend, get(RK.pend, []).filter(x => x !== id)); } catch (e) {}
+    }
+  }
+  function applyRoster(np, nw) {
+    applying = true;
+    try {
+      const sel = $('projectSelect').value;
+      projects = np; workers = nw;
+      safeStorageSet(PROJECTS_KEY, JSON.stringify(np)); safeStorageSet(WORKERS_KEY, JSON.stringify(nw));
+      known = new Set(nw.map(w => w.id)); put(RK.known, [...known]);
+      const ids = known; [...selectedWorkerIds].forEach(i => { if (!ids.has(i)) selectedWorkerIds.delete(i); });
+      renderProjects(); renderWorkers(); renderWorkerChecklist();
+      if ([...$('projectSelect').options].some(o => o.value === sel)) $('projectSelect').value = sel;
+      renderLogs();
+    } finally { applying = false; }
+  }
+  async function pull() {
+    if (!surl() || !navigator.onLine) return;
+    if (!isForeman && get(RK.dirty, false)) return pushRoster();
+    let r; try { r = await (await fetch(surl() + '?action=roster&_=' + Date.now())).json(); } catch (e) { return; }
+    if (!r || !r.ts || !Array.isArray(r.workers)) return;           /* nothing published yet */
+    if (isForeman && Array.isArray(r.foremen)) { put('att_foremen_list', r.foremen); askWho(); }
+    let np, nw;
+    if (isForeman) {
+      const pend = get(RK.pend, []);
+      nw = r.workers.concat(workers.filter(w => pend.includes(w.id) && !r.workers.some(x => x.id === w.id))); np = r.projects || [];
+    } else {
+      const add = r.workers.filter(w => w.src === 'foreman' && !workers.some(x => x.id === w.id));
+      if (!add.length) return; nw = workers.concat(add); np = projects;
+    }
+    if (JSON.stringify(nw) === JSON.stringify(workers) && JSON.stringify(np) === JSON.stringify(projects)) return;
+    applyRoster(np, nw); showToast(isForeman ? 'Worker & project list updated' : 'New worker added by foreman');
+  }
+  const prevSet2 = window.safeStorageSet;
+  window.safeStorageSet = function (k, v) {
+    const res = prevSet2(k, v);
+    if (applying || (k !== PROJECTS_KEY && k !== WORKERS_KEY)) return res;
+    if (isForeman) {
+      if (k === WORKERS_KEY) { const p = get(RK.pend, []); workers.forEach(w => { if (!known.has(w.id)) { known.add(w.id); p.push(w.id); } }); put(RK.pend, p); put(RK.known, [...known]); setTimeout(pushPending, 1500); }
+    } else { put(RK.dirty, true); clearTimeout(rosterTimer); rosterTimer = setTimeout(pushRoster, 2000); }
+    return res;
+  };
+  const tick = () => { pull(); pushPending(); pushRoster(); };
+  addEventListener('online', tick); document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+  setInterval(tick, 180000); setTimeout(tick, 1500);
+
+  /* ---------- one-time foreman sign-in: every record shows who made it ---------- */
+  const who = () => isForeman ? get('att_who', '') || 'Unknown foreman' : 'Admin';
+  const wd = document.createElement('dialog'); wd.id = 'pxWho'; document.body.appendChild(wd);
+  wd.addEventListener('cancel', e => e.preventDefault());
+  const whoChip = document.createElement('span'); whoChip.className = 'px-chip'; whoChip.style.marginLeft = '8px'; chip.after(whoChip);
+  function showWho() { whoChip.textContent = isForeman ? 'User: ' + get('att_who', '-') : 'Admin'; }
+  function askWho() {
+    showWho(); if (!isForeman || get('att_who', '')) return;
+    const L = get('att_foremen_list', []);
+    if (!wd.open || wd.dataset.n !== String(L.length)) {
+      wd.dataset.n = L.length;
+      wd.innerHTML = '<h3>Foreman sign-in (first time only)</h3>' + (L.length
+        ? '<label>Your name</label><select id="wN">' + L.map((f, i) => '<option value="' + i + '">' + esc(f.n) + '</option>').join('') + '</select><label>PIN</label><input type="password" id="wP" inputmode="numeric" placeholder="PIN given by admin">'
+        : '<label>Your name</label><input type="text" id="wT" placeholder="Full name">') + '<div class="row"><button id="wGo" style="width:auto">Continue</button></div>';
+      $('wGo').onclick = () => {
+        let name;
+        if (L.length) { const f = L[+$('wN').value]; if (f.ph && hash('pin' + $('wP').value.trim()) !== f.ph) return alert('Wrong PIN.'); name = f.n; }
+        else { name = $('wT').value.trim(); if (name.length < 2) return alert('Please enter your name.'); }
+        put('att_who', name); wd.close(); showWho(); audit('signed-in', name);
+      };
+    }
+    if (!wd.open) wd.showModal();
+  }
+  askWho();
 
   status();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});

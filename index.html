@@ -855,6 +855,7 @@
             <th>Check-Out Time</th>
             <th>Total Hours</th>
             <th>Remarks</th>
+            <th>Recorded By</th>
             <th>Actions</th>
           </tr>
         </thead>
@@ -1845,7 +1846,7 @@
 
     const tbody = document.getElementById('logsBody');
     if (!filtered.length) {
-      tbody.innerHTML = '<tr><td colspan="11" style="text-align:center; color:#64748b; padding:18px;">No attendance records match the current filter.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="12" style="text-align:center; color:#64748b; padding:18px;">No attendance records match the current filter.</td></tr>';
       return;
     }
 
@@ -1874,6 +1875,7 @@
           <td>${isAbsent ? '<span class="time-pending">Absent</span>' : (l.checkOut ? `<span class="time-out">${escapeHTML(l.checkOut)}</span>` : '<span class="time-pending">Active on site</span>')}</td>
           <td>${duration ? `<strong>${escapeHTML(duration)}</strong>` : '<span class="time-pending">-</span>'}</td>
           <td>${escapeHTML(l.remarks || '-')}</td>
+          <td>${escapeHTML(l.by || '-')}</td>
           <td style="white-space:nowrap;">
             <button type="button" class="btn-mini" onclick="openEditModal('${escapeJSString(l.id)}')">Edit</button>
             <button type="button" class="btn-mini" onclick="deleteSingleLog('${escapeJSString(l.id)}')">Delete</button>
@@ -1911,7 +1913,8 @@
           'Check-In Time': isAbsent ? '' : (l.checkIn || ''),
           'Check-Out Time': isAbsent ? '' : (l.checkOut || ''),
           'Total Hours': calculateDuration(l),
-          'Remarks': l.remarks || ''
+          'Remarks': l.remarks || '',
+          'Recorded By': l.by || ''
         };
       });
 
