@@ -15,15 +15,53 @@ function saveRoster(r) {
 }
 function saveLogs(body) {
   const sh = ss().getSheetByName('Logs') || ss().insertSheet('Logs');
-  if (sh.getLastRow() === 0) sh.appendRow(COLS); else sh.getRange(1, 1, 1, COLS.length).setValues([COLS]);
+  sh.getRange(1, 1, 1, COLS.length).setValues([COLS]);
   const ids = sh.getRange(2, 1, Math.max(sh.getLastRow() - 1, 1), 1).getValues().flat().map(String);
   body.logs.forEach(l => {
-    l.gps = l.gps ? l.gps.lat + ',' + l.gps.lng : ''; l.device = body.device; l.synced = new Date();
+    l.gps = l.gps ? l.gps.lat + ',' + l.gps.lng : ''; l.device = body.device; l.synced = new Date().toISOString();
     const row = COLS.map(c => l[c] === undefined ? '' : l[c]), i = ids.indexOf(String(l.id));
-    if (i >= 0) sh.getRange(i + 2, 1, 1, COLS.length).setValues([row]); else { sh.appendRow(row); ids.push(String(l.id)); }
+    const r = i >= 0 ? i + 2 : Math.max(sh.getLastRow(), 1) + 1;
+    sh.getRange(r, 1, 1, COLS.length).setNumberFormat('@').setValues([row]);   // plain text keeps dates/times exact
+    if (i < 0) ids.push(String(l.id));
   });
 }
-function doGet() { return ContentService.createTextOutput(JSON.stringify(readRoster())).setMimeType(ContentService.MimeType.JSON); }
+function deleteLogs(list) {
+  const sh = ss().getSheetByName('Logs'); if (!sh || sh.getLastRow() < 2) return;
+  const gone = new Set(list.map(String)), ids = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().flat().map(String);
+  for (let i = ids.length - 1; i >= 0; i--) if (gone.has(ids[i])) sh.deleteRow(i + 2);
+}
+function readLogs(from) {
+  const sh = ss().getSheetByName('Logs'), out = [];
+  if (!sh || sh.getLastRow() < 2) return { ok: true, logs: out };
+  const tz = Session.getScriptTimeZone(), rows = sh.getRange(2, 1, sh.getLastRow() - 1, COLS.length).getValues();
+  rows.forEach(r => {
+    const o = {};
+    COLS.forEach((c, i) => {
+      let v = r[i];
+      if (v instanceof Date) v = c === 'date' ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : Utilities.formatDate(v, tz, 'HH:mm:ss');
+      o[c] = v === null || v === undefined ? '' : String(v);
+    });
+    if (o.id && o.date >= from) out.push(o);
+  });
+  return { ok: true, logs: out };
+}
+function savePing(p) {
+  const sh = ss().getSheetByName('Presence') || ss().insertSheet('Presence');
+  if (sh.getLastRow() === 0) sh.getRange(1, 1, 1, 3).setValues([['id', 'name', 'lastSeen']]);
+  const ids = sh.getRange(2, 1, Math.max(sh.getLastRow() - 1, 1), 1).getValues().flat().map(String), i = ids.indexOf(String(p.id));
+  const r = i >= 0 ? i + 2 : Math.max(sh.getLastRow(), 1) + 1;
+  sh.getRange(r, 1, 1, 3).setNumberFormat('@').setValues([[String(p.id), p.n || '', p.t || new Date().toISOString()]]);
+}
+function readPresence() {
+  const sh = ss().getSheetByName('Presence');
+  if (!sh || sh.getLastRow() < 2) return { ok: true, users: [] };
+  return { ok: true, users: sh.getRange(2, 1, sh.getLastRow() - 1, 3).getValues().map(r => ({ id: String(r[0]), n: String(r[1]), t: String(r[2]) })) };
+}
+function doGet(e) {
+  const p = (e && e.parameter) || {};
+  const out = p.action === 'logs' ? readLogs(p.from || '0000-00-00') : p.action === 'presence' ? readPresence() : readRoster();
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
 function doPost(e) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -31,6 +69,8 @@ function doPost(e) {
     if (b.roster) saveRoster(b.roster);
     if (b.addWorker) { const r = readRoster(); if (!r.workers.some(w => String(w.id) === String(b.addWorker.id))) { r.workers.push(b.addWorker); r.ts = Date.now(); saveRoster(r); } }
     if (b.logs) saveLogs(b);
+    if (b.deleteLogs) deleteLogs(b.deleteLogs);
+    if (b.ping) savePing(b.ping);
   } finally { lock.releaseLock(); }
   return ContentService.createTextOutput('ok');
 }
