@@ -83,7 +83,10 @@ html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
   /* ---------- close-day lock ---------- */
   const isLocked = d => get(K.lock, []).includes(d);
   function toggleLockToday() {
-    const d = today(), l = get(K.lock, []);
+    const sel = prompt('Which date do you want to close or reopen?\n(Night shift: use the date the shift STARTED)', today());
+    if (sel === null) return;
+    const d = sel.trim(), l = get(K.lock, []);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return alert('Use the format YYYY-MM-DD.');
     if (l.includes(d)) {
       if (isForeman) return alert('Only the admin copy can reopen a closed day.');
       if (confirm('Reopen ' + d + '?')) put(K.lock, l.filter(x => x !== d));
@@ -160,7 +163,7 @@ html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
   /* ---------- open-shift warning ---------- */
   function checkOpen() {
     const max = get(K.max, 12), now = new Date(), d = today();
-    const bad = logs.filter(l => getEntryStatus(l) === 'active' && (l.date < d || (now - new Date(l.date + 'T' + l.checkIn)) / 36e5 > max));
+    const bad = logs.filter(l => getEntryStatus(l) === 'active' && (now - new Date(l.date + 'T' + l.checkIn)) / 36e5 > max);
     banner.style.display = bad.length ? 'block' : 'none';
     if (!bad.length) return;
     banner.innerHTML = '&#9888; ' + bad.length + ' worker(s) still checked in (' + esc(bad.slice(0, 3).map(l => l.name).join(', ')) + (bad.length > 3 ? '...' : '') + '). Forgotten check-out?';
@@ -314,7 +317,7 @@ html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
     } else { put(RK.dirty, true); clearTimeout(rosterTimer); rosterTimer = setTimeout(pushRoster, 2000); }
     return res;
   };
-  const tick = () => { pull(); pushPending(); pushRoster(); flushDeletes(); pullLogs(); };
+  const tick = () => { pull(); pushPending(); pushRoster(); flushDeletes(); pullLogs(); ping(); };
   addEventListener('online', tick); document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
   setInterval(tick, 180000); setTimeout(tick, 1500);
 
@@ -340,15 +343,18 @@ html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
     }
     if (get('att_who', '')) return;
     const L = get('att_foremen_list', []), msg = wd.dataset.msg || '';
-    if (!wd.open || wd.dataset.n !== String(L.length) + msg) {
-      wd.dataset.n = String(L.length) + msg;
+    if (!wd.open || wd.dataset.n !== hash(JSON.stringify(L)) + msg) {
+      wd.dataset.n = hash(JSON.stringify(L)) + msg;
       wd.innerHTML = '<h3>Foreman sign-in</h3>' + (msg ? '<p style="color:#b91c1c">' + esc(msg) + '</p>' : '') + (L.length
         ? '<label>Your ID</label><input type="text" id="wI" autocapitalize="off" autocomplete="off"><label>PIN (if you were given one)</label><input type="password" id="wP" inputmode="numeric">'
         : '<p>No users have been set up yet. Ask your admin, then tap Retry.</p>') + '<div class="row"><button id="wGo" style="width:auto">' + (L.length ? 'Sign in' : 'Retry') + '</button></div>';
-      $('wGo').onclick = () => {
-        if (!L.length) { tick(); return void setTimeout(askWho, 2500); }
-        const id = $('wI').value.trim().toLowerCase(), f = L.find(x => String(x.id || x.n).toLowerCase() === id);
-        if (!f) return alert('ID not found. Check with your admin.');
+      $('wGo').onclick = async () => {
+        if (!get('att_foremen_list', []).length) { tick(); return void setTimeout(askWho, 2500); }
+        const id = $('wI').value.trim().toLowerCase();
+        const find = () => get('att_foremen_list', []).find(x => String(x.id || x.n).trim().toLowerCase() === id);
+        let f = find();
+        if (!f) { await pull(); f = find(); }   /* the list on this phone may be out of date: refresh once, then retry */
+        if (!f) return alert('ID not found. Check the ID with your admin. If the ID was added just now, make sure this phone is online and try again.');
         if (f.ph && hash('pin' + $('wP').value.trim()) !== f.ph) return alert('Wrong PIN.');
         put('att_who', f.n); put('att_whoid', String(f.id || f.n)); put('att_whoph', f.ph || ''); wd.dataset.msg = '';
         wd.close(); showWho(); audit('signed-in', f.n + ' (' + (f.id || f.n) + ')');
@@ -365,14 +371,29 @@ html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
   }
   askWho();
 
+  function ping() {   /* lets the admin see who has the app open right now */
+    const id = get('att_whoid', ''); if (!isForeman || !id || !surl() || !navigator.onLine || document.hidden) return;
+    postJson({ ping: { id, n: get('att_who', ''), t: new Date().toISOString() } }).catch(() => {});
+  }
+  let presMap = {};
+  const statusText = u => {
+    const t = presMap[String(u.id).toLowerCase()]; if (!t) return 'Not seen';
+    const m = Math.round((Date.now() - new Date(t)) / 60000);
+    return m <= 6 ? '<b style="color:#16a34a">Active now</b>' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago';
+  };
+  async function refreshPresence() {
+    if (!surl() || !navigator.onLine) return;
+    try { const r = await (await fetch(surl() + '?action=presence&_=' + Date.now())).json(); presMap = {}; (r.users || []).forEach(u => presMap[String(u.id).toLowerCase()] = u.t); if (dlg.open && $('uAdd')) openUsers(true); } catch (e) {}
+  }
+
   /* ---------- admin: manage foremen / users ---------- */
   function saveUsers(a) { put('att_users', a); put('att_foremen_list', a.map(u => ({ id: u.id, n: u.n, ph: u.ph || '' }))); put(RK.dirty, true); pushRoster(); }
-  function openUsers() {
+  function openUsers(skip) {
     const a = get('att_users', []), st = {};
     logs.forEach(l => { if (!l.by) return; const x = st[l.by] = st[l.by] || { c: 0, d: '' }; x.c++; if (l.date > x.d) x.d = l.date; });
-    dlg.innerHTML = '<h3>Foremen / Users: ' + a.length + '</h3><div class="scroll"><table><tr><th>ID</th><th>Name</th><th>PIN</th><th>Records</th><th>Last active</th><th></th></tr>' +
-      (a.map((u, i) => '<tr><td>' + esc(u.id) + '</td><td>' + esc(u.n) + '</td><td>' + (u.ph ? 'Set' : 'None') + '</td><td>' + ((st[u.n] || {}).c || 0) + '</td><td>' + esc((st[u.n] || {}).d || '-') + '</td><td style="white-space:nowrap"><button class="btn-mini" data-p="' + i + '">Reset PIN</button> <button class="btn-mini" data-r="' + i + '">Remove</button></td></tr>').join('') || '<tr><td colspan="6">No users yet. Add one below.</td></tr>') +
-      '</table></div><h3 style="margin-top:14px">Add user</h3><div class="row"><div><label>ID</label><input type="text" id="uI"></div><div><label>Name</label><input type="text" id="uN"></div><div><label>PIN (optional)</label><input type="text" id="uP"></div></div><div class="row"><button id="uAdd" style="width:auto">Add user</button><button class="btn-sec" id="uX" style="width:auto">Close</button></div><small>Foremen can only record after signing in with their ID (and PIN). A removed user is signed out the next time their phone connects to the internet.</small>';
+    dlg.innerHTML = '<h3>Foremen / Users: ' + a.length + '</h3><div class="scroll"><table><tr><th>ID</th><th>Name</th><th>Status</th><th>PIN</th><th>Records</th><th>Last active</th><th></th></tr>' +
+      (a.map((u, i) => '<tr><td>' + esc(u.id) + '</td><td>' + esc(u.n) + '</td><td>' + statusText(u) + '</td><td>' + (u.ph ? 'Set' : 'None') + '</td><td>' + ((st[u.n] || {}).c || 0) + '</td><td>' + esc((st[u.n] || {}).d || '-') + '</td><td style="white-space:nowrap"><button class="btn-mini" data-p="' + i + '">Reset PIN</button> <button class="btn-mini" data-r="' + i + '">Remove</button></td></tr>').join('') || '<tr><td colspan="7">No users yet. Add one below.</td></tr>') +
+      '</table></div><h3 style="margin-top:14px">Add user</h3><div class="row"><div><label>ID</label><input type="text" id="uI"></div><div><label>Name</label><input type="text" id="uN"></div><div><label>PIN (optional)</label><input type="text" id="uP"></div></div><div class="row"><button id="uAdd" style="width:auto">Add user</button><button class="btn-sec" id="uX" style="width:auto">Close</button></div><small>Foremen can only record after signing in with their ID (and PIN). Active now = the app was open on their phone in the last few minutes. A removed user is signed out the next time their phone connects to the internet.</small>';
     $('uX').onclick = () => dlg.close();
     $('uAdd').onclick = () => {
       const id = $('uI').value.trim(), n = $('uN').value.trim(), pin = $('uP').value.trim();
@@ -383,6 +404,7 @@ html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
     dlg.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const u = a[+b.dataset.r]; if (confirm('Remove ' + u.n + ' (' + u.id + ')? They will be signed out.')) { a.splice(+b.dataset.r, 1); saveUsers(a); openUsers(); } });
     dlg.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const u = a[+b.dataset.p], p = prompt('New PIN for ' + u.n + ' (leave empty for no PIN):', ''); if (p === null) return; u.pin = p.trim(); u.ph = u.pin ? hash('pin' + u.pin) : ''; saveUsers(a); openUsers(); });
     if (!dlg.open) dlg.showModal();
+    if (!skip) refreshPresence();
   }
 
   /* ---------- one-time repair: "X - X" doubled project names (from an import) ---------- */

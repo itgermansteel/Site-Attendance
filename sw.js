@@ -1,4 +1,4 @@
-const V='att-v6-12',FILES=['./','index.html','pwa-extras.js','xlsx.full.min.js','manifest.json','foreman.html','manifest-foreman.json','icon-192.png','icon-512.png','icon-fm-192.png','icon-fm-512.png','apple-touch-icon.png','apple-touch-icon-fm.png'];
+const V='att-v6-14',FILES=['./','index.html','pwa-extras.js','xlsx.full.min.js','manifest.json','foreman.html','manifest-foreman.json','icon-192.png','icon-512.png','icon-fm-192.png','icon-fm-512.png','apple-touch-icon.png','apple-touch-icon-fm.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES)));self.skipWaiting();});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>clients.claim()));});
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;
