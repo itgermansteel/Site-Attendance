@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Manager - Site Attendance</title>
+<link rel="manifest" href="manifest-manager.json">
+<meta name="theme-color" content="#5a1121">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Manager">
+<link rel="apple-touch-icon" href="apple-touch-icon-mg.png">
+<style>
+:root{--bg:#f7f3ea;--card:#fffdf8;--ink:#241a1c;--muted:#6f6366;--line:#e0d6c0;--brand:#5a1121;--cream:#f1ead7;--in:#1f7a4a;--out:#c9a35a;--ab:#b3261e;--wait:#cfc5ad;--soft:#faf6ec}
+@media (prefers-color-scheme:dark){:root{--bg:#150b0e;--card:#211419;--ink:#f1ead7;--muted:#b8a8ab;--line:#3d2b31;--soft:#1a0f13;--brand:#8f1f38;--in:#2e9a62;--wait:#4a3a3f}}
+*{box-sizing:border-box;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+header{background:var(--brand);color:var(--cream);display:flex;align-items:center;gap:12px;padding:calc(12px + env(safe-area-inset-top)) 16px 14px}
+header img{width:38px;height:38px;border-radius:10px}
+header h1{margin:0;font-size:1.1rem}#upd{font-size:.78rem;opacity:.8;margin-top:2px}
+header div{flex:1}
+button,select,input{font-size:16px;min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px}
+button{font-weight:700;cursor:pointer}
+header button{background:var(--cream);color:var(--brand);border:0;padding:0 16px}
+:focus-visible{outline:3px solid #c9788a;outline-offset:2px}
+main,#setup{max-width:880px;margin:0 auto;padding:14px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0}
+.bar select{flex:1 1 220px;font-weight:700}
+.dn{display:flex;gap:6px;flex:0 0 auto}.dn button{width:46px;padding:0}.dn input{width:150px}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:14px}
+h2{margin:0 0 12px;font-size:1rem;color:var(--brand)}
+.hero{display:grid;gap:14px}
+.big b{font-size:3.4rem;line-height:1;font-weight:800;color:var(--in)}.big span{display:block;margin-top:4px;color:var(--muted);font-weight:600}
+.seg{display:flex;height:16px;border-radius:99px;overflow:hidden;background:var(--soft);border:1px solid var(--line)}
+.seg i{display:block;transition:width .4s}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:.85rem}.legend span{display:inline-flex;align-items:center;gap:6px}.legend u{width:10px;height:10px;border-radius:3px;display:inline-block}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;background:none;border:0;padding:0}
+.kpis div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}.kpis b{display:block;font-size:1.5rem}.kpis span{color:var(--muted);font-size:.82rem}
+.prow{display:grid;grid-template-columns:minmax(90px,38%) 1fr auto;align-items:center;gap:10px;padding:9px 6px;border-radius:10px;cursor:pointer;border:0;background:none;width:100%;text-align:left;min-height:48px}
+.prow.sel{background:var(--soft);outline:1.5px solid var(--brand)}.prow .n{font-size:.88rem;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pbar{display:flex;height:14px;border-radius:99px;overflow:hidden;background:var(--soft)}.pbar i{display:block}.prow .c{font-size:.8rem;color:var(--muted);white-space:nowrap}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px}.tabs button{flex:none;min-height:40px}.tabs button.on{background:var(--brand);color:var(--cream);border-color:var(--brand)}
+#q{width:100%;margin-bottom:8px}
+.p{display:flex;gap:12px;align-items:center;padding:10px 4px;border-top:1px solid var(--line)}
+.av{width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:800;font-size:.85rem;background:var(--soft);border:1.5px solid var(--line)}
+.p .m{flex:1;min-width:0}.p .m b{display:block}.p .m small{color:var(--muted)}.p .t{text-align:right;font-size:.82rem;white-space:nowrap}.p .t small{display:block;color:var(--muted)}
+.empty{color:var(--muted);padding:14px 0}.note{color:var(--muted);font-size:.82rem;margin-top:8px}
+.badge{display:inline-block;padding:2px 8px;border-radius:99px;font-size:.72rem;font-weight:700;background:var(--soft);border:1px solid var(--line)}.badge.on{background:var(--in);color:#fff;border-color:var(--in)}
+#setup{display:none}#setup section{display:grid;gap:10px}
+svg text{fill:var(--muted);font-size:9px}
+</style>
+</head>
+<body>
+<header><img src="icon-mg-192.png" alt=""><div><h1>Site attendance</h1><div id="upd">Loading...</div></div><button id="ref" type="button">Refresh</button></header>
+<div id="setup"><section><h2>Connect the manager view</h2><label for="lnk">Paste the manager link your admin sent you</label><input id="lnk" placeholder="https://.../manager.html?sync=...&key=..."><button id="go" type="button">Connect</button><div class="note" id="err"></div></section></div>
+<main id="app" hidden>
+ <div class="bar"><select id="proj" aria-label="Project"></select><div class="dn"><button id="prev" type="button" aria-label="Previous day">&lsaquo;</button><input type="date" id="day" aria-label="Date"><button id="next" type="button" aria-label="Next day">&rsaquo;</button></div></div>
+ <section class="hero"><div class="big"><b id="hN">0</b><span id="hL">on site now</span></div><div class="seg" id="seg"></div><div class="legend" id="leg"></div></section>
+ <section class="kpis" id="kpis"></section>
+ <section><h2>By project</h2><div id="byp"></div></section>
+ <section><h2>Last 14 days</h2><div id="trend"></div><div class="note" id="tn"></div></section>
+ <section><h2>People</h2><div class="tabs" id="tabs"></div><input id="q" type="search" placeholder="Search name, ID or role"><div id="people"></div></section>
+ <section><h2>Foremen</h2><div id="fm"></div></section>
+</main>
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id),LS=localStorage;
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0'),dstr=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>dstr(new Date()),addDays=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return dstr(d)};
+const stOf=l=>l.status==='absent'?'absent':(l.checkIn&&!l.checkOut)?'active':'completed';
+const secs=t=>{if(!t)return null;const p=String(t).split(':').map(Number);return p[0]*3600+(p[1]||0)*60+(p[2]||0)};
+const dur=l=>{if(stOf(l)==='absent')return 0;if(stOf(l)==='active'){const s=new Date(l.date+'T'+l.checkIn),x=(Date.now()-s)/1000;return x>0&&x<16*3600?x:0}const a=secs(l.checkIn),b=secs(l.checkOut);if(a===null||b===null)return 0;let d=b-a;if(d<0)d+=86400;return d};
+const hm=t=>t?String(t).slice(0,5):'';
+const COL={in:'var(--in)',out:'var(--out)',ab:'var(--ab)',wait:'var(--wait)'};
+let cfg={sync:LS.mg_sync||'',key:LS.mg_key||''},data=null;try{data=JSON.parse(LS.mg_data||'null')}catch(e){}
+const sel={proj:'',day:today(),tab:'in',q:''};
+const qs=new URLSearchParams(location.search);
+if(qs.get('sync')&&qs.get('key')){cfg={sync:qs.get('sync'),key:qs.get('key')};LS.mg_sync=cfg.sync;LS.mg_key=cfg.key;history.replaceState(null,'',location.pathname)}
+function parseLink(v){try{const u=new URL(v.trim());const s=u.searchParams.get('sync'),k=u.searchParams.get('key');return s&&k?{sync:s,key:k}:null}catch(e){return null}}
+function showSetup(msg){$('app').hidden=true;$('setup').style.display='block';$('err').textContent=msg||'';$('upd').textContent='Not connected'}
+$('go').onclick=()=>{const c=parseLink($('lnk').value);if(!c)return $('err').textContent='That link has no sync address or key. Ask your admin to copy the manager link again.';cfg=c;LS.mg_sync=c.sync;LS.mg_key=c.key;$('setup').style.display='none';load()};
+async function load(){
+  if(!cfg.sync||!cfg.key)return showSetup();
+  $('upd').textContent='Updating...';
+  try{
+    const r=await fetch(cfg.sync+'?action=dash&days=30&key='+encodeURIComponent(cfg.key)+'&_='+Date.now()),j=await r.json();
+    if(!j.ok)throw new Error(j.error||'failed');
+    data=j;data.fetched=Date.now();try{LS.mg_data=JSON.stringify(data)}catch(e){}
+    $('setup').style.display='none';render();
+  }catch(e){
+    if(e.message==='denied')return showSetup('The manager key was not accepted. Ask your admin for a new link.');
+    if(data){render(true)}else showSetup('Could not load. Check your internet connection and try again.');
+  }
+}
+function classify(logs,day){
+  const m=new Map(),rank={active:3,completed:2,absent:1},t=today();
+  logs.forEach(l=>{const s=stOf(l);
+    if(s==='active'){if(!(l.date===day||(day===t&&l.date>=addDays(t,-1))))return}else if(l.date!==day)return;
+    const c=m.get(l.empId);if(!c||rank[s]>rank[c.st]||(rank[s]===rank[c.st]&&(l.checkIn||'')>(c.log.checkIn||'')))m.set(l.empId,{st:s,log:l});
+  });return m;
+}
+const counts=m=>{const o={active:0,completed:0,absent:0};m.forEach(v=>o[v.st]++);return o};
+function seg(parts){const tot=parts.reduce((a,p)=>a+p[0],0);return tot?parts.map(p=>'<i style="width:'+(p[0]/tot*100)+'%;background:'+p[1]+'"></i>').join(''):''}
+function render(offline){
+  if(!data)return;$('app').hidden=false;
+  const L=data.logs||[],ro=data.roster||{projects:[],workers:[],foremen:[]},t=today(),isT=sel.day===t;
+  const projs=[...new Set([...(ro.projects||[]),...L.map(l=>l.project)])].filter(Boolean).sort();
+  const ps=$('proj'),cur=sel.proj;ps.innerHTML='<option value="">All projects</option>'+projs.map(p=>'<option>'+esc(p)+'</option>').join('');ps.value=projs.includes(cur)?cur:'';sel.proj=ps.value;
+  $('day').value=sel.day;$('next').disabled=sel.day>=t;
+  const scope=L.filter(l=>!sel.proj||l.project===sel.proj),m=classify(scope,sel.day),c=counts(m);
+  const waiting=sel.proj?[]:(ro.workers||[]).filter(w=>!m.has(w.id));
+  $('hN').textContent=isT?c.active:c.active+c.completed;$('hL').textContent=isT?'on site now':'attended';
+  const parts=[[isT?c.active:c.active+c.completed,COL.in],[isT?c.completed:0,COL.out],[c.absent,COL.ab],[waiting.length,COL.wait]];
+  $('seg').innerHTML=seg(parts);
+  $('leg').innerHTML=(isT?'<span><u style="background:'+COL.in+'"></u>On site '+c.active+'</span><span><u style="background:'+COL.out+'"></u>Checked out '+c.completed+'</span>':'<span><u style="background:'+COL.in+'"></u>Attended '+(c.active+c.completed)+'</span>')+'<span><u style="background:'+COL.ab+'"></u>Absent '+c.absent+'</span>'+(sel.proj?'':'<span><u style="background:'+COL.wait+'"></u>Not recorded '+waiting.length+'</span>');
+  const hrs=scope.filter(l=>l.date===sel.day).reduce((a,l)=>a+dur(l),0)/3600,stale=scope.filter(l=>stOf(l)==='active'&&l.date<addDays(t,-1)).length;
+  $('kpis').innerHTML='<div><b>'+hrs.toFixed(1)+'</b><span>hours recorded</span></div><div><b>'+(c.active+c.completed+c.absent)+'</b><span>workers recorded</span></div>'+(sel.proj?'':'<div><b>'+waiting.length+'</b><span>not recorded yet</span></div>')+(stale?'<div><b style="color:var(--ab)">'+stale+'</b><span>open from earlier days</span></div>':'<div><b>'+projs.length+'</b><span>projects</span></div>');
+  // by project
+  const rows=projs.map(p=>{const k=counts(classify(L.filter(l=>l.project===p),sel.day));return{p,k,tot:k.active+k.completed+k.absent}}),mx=Math.max(1,...rows.map(r=>r.tot));
+  $('byp').innerHTML=rows.length?rows.map(r=>'<button type="button" class="prow'+(r.p===sel.proj?' sel':'')+'" data-p="'+esc(r.p)+'"><span class="n" title="'+esc(r.p)+'">'+esc(r.p)+'</span><span class="pbar" style="width:'+(r.tot/mx*100)+'%;min-width:'+(r.tot?6:0)+'px">'+seg([[r.k.active,COL.in],[r.k.completed,COL.out],[r.k.absent,COL.ab]])+'</span><span class="c">'+r.k.active+' on site &middot; '+r.k.completed+' out &middot; '+r.k.absent+' abs</span></button>').join(''):'<div class="empty">No projects yet.</div>';
+  $('byp').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{sel.proj=sel.proj===b.dataset.p?'':b.dataset.p;render();window.scrollTo({top:0,behavior:'smooth'})});
+  // trend
+  const days=[];for(let i=13;i>=0;i--)days.push(addDays(sel.day,-i));
+  const tr=days.map(d=>{const k=counts(classify(scope,d));return{d,a:k.active+k.completed,x:k.absent}}),ty=Math.max(1,...tr.map(r=>r.a+r.x)),W=340,H=150,bw=W/14;
+  $('trend').innerHTML='<svg viewBox="0 0 '+W+' '+(H+22)+'" width="100%" role="img" aria-label="Attendance over the last 14 days">'+[0,.5,1].map(f=>'<line x1="0" x2="'+W+'" y1="'+(H-f*H)+'" y2="'+(H-f*H)+'" stroke="var(--line)"/><text x="0" y="'+(H-f*H-2)+'">'+Math.round(f*ty)+'</text>').join('')+tr.map((r,i)=>{const ha=r.a/ty*H,hx=r.x/ty*H,x=i*bw+6;return'<g><title>'+r.d+': '+r.a+' attended, '+r.x+' absent</title><rect x="'+x+'" y="'+(H-ha)+'" width="'+(bw-12)+'" height="'+ha+'" rx="3" fill="'+COL.in+'"/><rect x="'+x+'" y="'+(H-ha-hx)+'" width="'+(bw-12)+'" height="'+hx+'" rx="3" fill="'+COL.ab+'"/><text x="'+(x+(bw-12)/2)+'" y="'+(H+14)+'" text-anchor="middle"'+(r.d===sel.day?' style="fill:var(--brand);font-weight:800"':'')+'>'+Number(r.d.slice(8))+'</text></g>'}).join('')+'</svg>';
+  const att=tr.reduce((a,r)=>a+r.a,0),h14=scope.filter(l=>l.date>=days[0]&&l.date<=sel.day).reduce((a,l)=>a+(stOf(l)==='completed'?dur(l):0),0)/3600;
+  $('tn').innerHTML='<span style="color:var(--in)">&#9632;</span> attended &nbsp; <span style="color:var(--ab)">&#9632;</span> absent &nbsp;&middot;&nbsp; average '+(att/14).toFixed(1)+' attended per day, '+h14.toFixed(0)+' hours in 14 days'+(sel.proj?' ('+esc(sel.proj)+')':'');
+  // people
+  const lists={in:[],out:[],ab:[],wait:waiting.map(w=>({w}))};
+  m.forEach((v,id)=>{(v.st==='active'?lists.in:v.st==='completed'?lists.out:lists.ab).push(v)});
+  const nm=v=>(v.log?v.log.name:v.w.name)||'';[lists.in,lists.out,lists.ab,lists.wait].forEach(a=>a.sort((x,y)=>nm(x).localeCompare(nm(y))));
+  const names={in:isT?'On site':'Attended',out:'Checked out',ab:'Absent',wait:'Not recorded'},keys=Object.keys(names).filter(k=>!(k==='wait'&&sel.proj));
+  if(!keys.includes(sel.tab))sel.tab='in';
+  $('tabs').innerHTML=keys.map(k=>'<button type="button" data-t="'+k+'" class="'+(sel.tab===k?'on':'')+'">'+names[k]+' ('+lists[k].length+')</button>').join('');
+  $('tabs').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{sel.tab=b.dataset.t;render()});
+  const q=sel.q.toLowerCase(),fmn={};(ro.foremen||[]).forEach(f=>fmn[String(f.id).toLowerCase()]=f.n);
+  const shown=lists[sel.tab].filter(v=>!q||(((v.log||v.w).name||'')+' '+((v.log||v.w).role||'')+' '+(v.log?v.log.empId:v.w.id)).toLowerCase().includes(q)).slice(0,300);
+  $('people').innerHTML=shown.length?shown.map(v=>{const l=v.log,o=l||v.w,ini=(o.name||'?').split(/\s+/).map(x=>x[0]).slice(0,2).join('').toUpperCase();
+    let right='';if(l){right=l.status==='absent'?esc(l.remarks||'Absent'):'in '+hm(l.checkIn)+(l.checkOut?' &middot; out '+hm(l.checkOut):'')+'<small>'+(l.checkOut?(dur(l)/3600).toFixed(1)+' h':'running')+'</small>'}else if(v.w.fm){right='<small>'+esc(fmn[String(v.w.fm).toLowerCase()]||v.w.fm)+'</small>'}
+    return'<div class="p"><div class="av">'+esc(ini)+'</div><div class="m"><b>'+esc(o.name)+'</b><small>'+esc(o.role||'')+(l?' &middot; '+esc(l.project):'')+(l&&l.by?' &middot; '+esc(l.by):'')+'</small></div><div class="t">'+right+'</div></div>'}).join(''):'<div class="empty">Nobody in this list.</div>';
+  // foremen
+  const pres={};(data.presence||[]).forEach(p=>pres[String(p.id).toLowerCase()]=p.t);
+  const fl=ro.foremen||[];
+  $('fm').innerHTML=fl.length?fl.map(f=>{const t0=pres[String(f.id).toLowerCase()],min=t0?Math.round((Date.now()-new Date(t0))/60000):null,n=L.filter(l=>l.by===f.n&&l.date===sel.day).length,wc=(ro.workers||[]).filter(w=>String(w.fm||'').toLowerCase()===String(f.id).toLowerCase()).length;
+    return'<div class="p"><div class="av">'+esc((f.n||'?')[0].toUpperCase())+'</div><div class="m"><b>'+esc(f.n)+'</b><small>'+wc+' workers &middot; '+n+' records on this day</small></div><div class="t">'+(min!==null&&min<=6?'<span class="badge on">Active now</span>':'<small>'+(min===null?'Not seen':min<60?min+' min ago':min<1440?Math.round(min/60)+' h ago':Math.round(min/1440)+' d ago')+'</small>')+'</div></div>'}).join(''):'<div class="empty">No foremen set up yet.</div>';
+  const f0=new Date(data.fetched||Date.now());$('upd').textContent=(offline?'Offline - saved data from ':'Updated ')+pad(f0.getHours())+':'+pad(f0.getMinutes());
+}
+$('proj').onchange=e=>{sel.proj=e.target.value;render()};
+$('day').onchange=e=>{if(e.target.value&&e.target.value<=today()){sel.day=e.target.value;render()}};
+$('prev').onclick=()=>{sel.day=addDays(sel.day,-1);render()};$('next').onclick=()=>{if(sel.day<today()){sel.day=addDays(sel.day,1);render()}};
+$('q').oninput=e=>{sel.q=e.target.value;render()};$('ref').onclick=load;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});setInterval(()=>{if(!document.hidden)load()},180000);
+if(data&&cfg.sync)render(true);load();
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
+</script>
+</body>
+</html>

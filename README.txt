@@ -7,3 +7,5 @@ SITE ATTENDANCE TRACKER v6 (PWA) - free hosting steps
 Optional live sync to Google Sheets: create a Sheet > Extensions > Apps Script > paste Code.gs > Deploy as Web app
 (access: Anyone) > paste the URL in Settings on each device. Edits sync when online; deletions do not.
 NOTE: all data stays in each phone's browser unless you use Sync - use Backup regularly.
+
+MANAGER VIEW: put a private word in MANAGER_KEY at the top of Code.gs, deploy a New version, then in the admin app Settings > Copy manager link. Open manager.html?sync=...&key=... (read-only dashboard).

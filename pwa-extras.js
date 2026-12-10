@@ -241,6 +241,7 @@
     <div class="admin-only"><button class="btn-sec" id="sUsers" style="width:auto">Manage foremen / users</button></div>
     ${isForeman ? '<div><button class="btn-sec" id="sSw" style="width:auto">Switch user (' + esc(who()) + ')</button></div>' : ''}
     <div class="admin-only"><button class="btn-sec" id="sResend" style="width:auto">Resend all records to Sheet</button> <small>Use after clearing the Logs tab.</small></div>
+    <div class="admin-only"><button class="btn-sec" id="sLinkM" style="width:auto">Copy manager link</button> <small>Read-only dashboard for your manager. Needs the manager key from Code.gs.</small></div>
     <div class="admin-only"><button class="btn-sec" id="sLink" style="width:auto">Copy foreman link</button> <small>One link for foremen: opens in foreman mode with sync already set.</small></div>
     <div class="admin-only"><label>Closed days (tap to reopen)</label><div>${days.slice(-14).map(d => `<button class="btn-mini" data-d="${d}" style="margin:2px">${d}</button>`).join(' ') || '<small>None</small>'}</div></div>
     <p style="font-size:.8rem;color:var(--muted)">iPhone: Share &rarr; Add to Home Screen. Android/Chrome: use the Install App button or browser menu.</p>
@@ -250,6 +251,13 @@
     $('sUsers').onclick = () => { dlg.close(); openUsers(); };
     $('sResend').onclick = () => { put(K.hashes, {}); sync(); alert('Resending all records to the Sheet.'); };
     if ($('sSw')) $('sSw').onclick = () => { put('att_who', ''); put('att_whoid', ''); put('att_whoph', ''); dlg.close(); askWho(); };
+    $('sLinkM').onclick = () => {
+      const u = $('sUrl').value.trim(); if (!u) return alert('Paste and save the Google Sheets sync URL first.');
+      const k = prompt('Manager key (the same private word you put in MANAGER_KEY in Code.gs):', get('att_mgr_key', '')); if (!k) return;
+      put('att_mgr_key', k.trim());
+      const link = location.origin + location.pathname.replace(/[^/]*$/, '') + 'manager.html?sync=' + encodeURIComponent(u) + '&key=' + encodeURIComponent(k.trim());
+      (navigator.clipboard ? navigator.clipboard.writeText(link).then(() => alert('Manager link copied. Send it to your manager.')) : Promise.reject()).catch(() => prompt('Copy this manager link:', link));
+    };
     $('sLink').onclick = () => {
       const u = $('sUrl').value.trim(); if (!u) return alert('Paste and save the Google Sheets sync URL first.');
       const link = location.origin + location.pathname.replace(/[^/]*$/, '') + 'foreman.html?sync=' + encodeURIComponent(u);

@@ -1,6 +1,8 @@
 // Google Apps Script - paste into script.google.com (from a Google Sheet: Extensions > Apps Script).
 // Deploy > Manage deployments > Edit > New version  (or New deployment > Web app > Execute as Me, Access: Anyone).
 const COLS = ['id','date','project','empId','name','role','status','checkIn','checkOut','remarks','gps','device','synced','by'];
+// Set a private word here to switch the manager dashboard on. Leave empty to keep it off.
+const MANAGER_KEY = '';
 const ss = () => SpreadsheetApp.getActiveSpreadsheet();
 function readRoster() {
   const sh = ss().getSheetByName('Roster');
@@ -57,9 +59,21 @@ function readPresence() {
   if (!sh || sh.getLastRow() < 2) return { ok: true, users: [] };
   return { ok: true, users: sh.getRange(2, 1, sh.getLastRow() - 1, 3).getValues().map(r => ({ id: String(r[0]), n: String(r[1]), t: String(r[2]) })) };
 }
+function dashData(p) {
+  if (!MANAGER_KEY || p.key !== MANAGER_KEY) return { ok: false, error: 'denied' };
+  const days = Math.min(Math.max(+p.days || 30, 1), 90), tz = Session.getScriptTimeZone();
+  const from = Utilities.formatDate(new Date(Date.now() - days * 864e5), tz, 'yyyy-MM-dd');
+  const r = readRoster();
+  return {
+    ok: true, ts: Date.now(),
+    roster: { projects: r.projects || [], workers: r.workers || [], foremen: (r.foremen || []).map(f => ({ id: f.id, n: f.n })) },
+    logs: readLogs(from).logs.map(l => { delete l.gps; delete l.device; delete l.synced; return l; }),
+    presence: readPresence().users
+  };
+}
 function doGet(e) {
   const p = (e && e.parameter) || {};
-  const out = p.action === 'logs' ? readLogs(p.from || '0000-00-00') : p.action === 'presence' ? readPresence() : readRoster();
+  const out = p.action === 'dash' ? dashData(p) : p.action === 'logs' ? readLogs(p.from || '0000-00-00') : p.action === 'presence' ? readPresence() : readRoster();
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 function doPost(e) {
