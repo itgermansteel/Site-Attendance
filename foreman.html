@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Foreman - Site Attendance Tracker</title>
   <link rel="manifest" href="manifest-foreman.json" />
-  <meta name="theme-color" content="#1e3a8a" />
+  <meta name="theme-color" content="#5a1121" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Foreman" />
   <link rel="apple-touch-icon" href="apple-touch-icon-fm.png" />
@@ -1392,7 +1392,8 @@
       return;
     }
 
-    const filtered = getVisibleWorkers();
+    const filtered = getVisibleWorkers().slice().sort((x, y) =>   /* workers active on this project first */
+      (isWorkerActiveOnSelectedProject(y.id) ? 1 : 0) - (isWorkerActiveOnSelectedProject(x.id) ? 1 : 0));
     if (!filtered.length) {
       container.innerHTML = '<div style="color:#64748b; font-size:0.88rem; padding:6px;">No matching workers found.</div>';
       return;
@@ -1445,9 +1446,9 @@
 
   function downloadWorkerTemplate() {
     const sampleData = [
-      { 'Employee ID': 'EMP-101', 'Name': 'Ahmed Khan', 'Role': 'Welder' },
-      { 'Employee ID': 'EMP-102', 'Name': 'Rajesh Kumar', 'Role': 'Fabricator' },
-      { 'Employee ID': 'EMP-103', 'Name': 'John Peter', 'Role': 'Helper' }
+      { 'Employee ID': 'EMP-101', 'Name': 'Ahmed Khan', 'Role': 'Welder', 'Foreman ID': 'F-01' },
+      { 'Employee ID': 'EMP-102', 'Name': 'Rajesh Kumar', 'Role': 'Fabricator', 'Foreman ID': 'F-01' },
+      { 'Employee ID': 'EMP-103', 'Name': 'John Peter', 'Role': 'Helper', 'Foreman ID': 'F-02' }
     ];
 
     if (typeof XLSX !== 'undefined') {
@@ -1456,7 +1457,7 @@
       XLSX.utils.book_append_sheet(wb, ws, 'Workers_Template');
       XLSX.writeFile(wb, 'Worker_Import_Sample_Template.xlsx');
     } else {
-      const csv = 'Employee ID,Name,Role\nEMP-101,Ahmed Khan,Welder\nEMP-102,Rajesh Kumar,Fabricator\nEMP-103,John Peter,Helper';
+      const csv = 'Employee ID,Name,Role,Foreman ID\nEMP-101,Ahmed Khan,Welder,F-01\nEMP-102,Rajesh Kumar,Fabricator,F-01\nEMP-103,John Peter,Helper,F-02';
       downloadBlob(csv, 'Worker_Import_Sample_Template.csv', 'text/csv;charset=utf-8;');
     }
   }
@@ -1524,30 +1525,34 @@
     readSpreadsheetRows(file, (rows) => {
       let added = 0;
       let skipped = 0;
+      let updated = 0;
 
       rows.forEach(row => {
         const keys = Object.keys(row);
-        const idKey = keys.find(k => /id|code|emp/i.test(k));
+        const idKey = keys.find(k => /id|code|emp/i.test(k) && !/foreman|supervisor/i.test(k));
         const nameKey = keys.find(k => /name|worker/i.test(k));
+        const fmKey = keys.find(k => /foreman|supervisor/i.test(k));
         const roleKey = keys.find(k => /role|trade|designation|job/i.test(k));
 
         const id = idKey ? String(row[idKey]).trim() : '';
         const name = nameKey ? String(row[nameKey]).trim() : '';
         const role = roleKey && String(row[roleKey]).trim() ? String(row[roleKey]).trim() : 'General';
 
+        const fm = fmKey ? String(row[fmKey]).trim() : '';
         if (!id || !name) return;
-        if (workers.some(w => w.id.toLowerCase() === id.toLowerCase())) {
-          skipped++;
+        const ex = workers.find(w => w.id.toLowerCase() === id.toLowerCase());
+        if (ex) {
+          if (fm && ex.fm !== fm) { ex.fm = fm; updated++; } else skipped++;
           return;
         }
-        workers.push({ id, name, role });
+        workers.push(fm ? { id, name, role, fm } : { id, name, role });
         added++;
       });
 
       safeStorageSet(WORKERS_KEY, JSON.stringify(workers));
       renderWorkers();
       event.target.value = '';
-      alert(`Import complete! Added: ${added} workers. Skipped duplicates: ${skipped}.`);
+      alert(`Import complete! Added: ${added} workers. Foreman assignment updated: ${updated}. Skipped duplicates: ${skipped}.`);
     });
   }
 

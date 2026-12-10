@@ -17,39 +17,76 @@
     const b = $('modeBadge'); if (b) { b.textContent = 'Foreman Site Copy'; b.className = 'mode-badge mode-foreman'; }
   }
 
-  /* ---------- styles: dark mode, touch targets, new UI ---------- */
+
+  /* ---------- styles: maroon + cream theme, bottom action bar, dark mode ---------- */
   const st = document.createElement('style');
+  const DARK = `
+  &{--bg:#150b0e;--card:#211419;--text:#f1ead7;--muted:#b8a8ab;--border:#3d2b31;--surface-soft:#1a0f13;--primary:#8f1f38;--primary-hover:#a6263f;--secondary:#6b5c60;--tint-sel:#3a1822;--tint-act:#16301f;--success:#2e9a62}
+  input[type=text],input[type=date],input[type=time],input[type=number],input[type=url],input[type=password],select,textarea{background:#1a0f13;color:var(--text)}
+  header h1,.card h2,.kpi-value,#pxDlg h3,#pxWho h3{color:#f1ead7}
+  table,th,td{color:var(--text)} th{background:#1a0f13!important} td{border-color:var(--border)!important}
+  button.btn-mini{background:#3a2830;color:#f1ead7}
+  #pxMenuBtn,#pxUndo button{background:var(--cream);color:#5a1121}
+  #pxBanner{background:#3b2a0c;color:#f6dfa8;border-color:#7a5a1c}
+`;
+  const dk = pre => DARK.replace(/(^|\})\s*([^{}]+)\{/g, (m, a, sel) => a + sel.split(',').map(x => x.trim() === '&' ? pre : pre + ' ' + x.trim()).join(',') + '{');
   st.textContent = `
   button[onclick*="downloadForemanHTML"]{display:none!important}
-  body{padding-bottom:calc(16px + env(safe-area-inset-bottom));padding-top:calc(16px + env(safe-area-inset-top))}
-  @media (pointer:coarse){button,input,select{min-height:44px}.btn-mini{min-height:36px}}
-  @media (prefers-color-scheme:dark){
-html:not([data-theme=light]){--bg:#0b1220;--card:#131c2e;--text:#e5eaf3;--muted:#94a3b8;--border:#2a3750;--surface-soft:#0f1829;--primary:#3b5bdb}
-html:not([data-theme=light]) input[type=text],html:not([data-theme=light]) input[type=date],html:not([data-theme=light]) input[type=time],html:not([data-theme=light]) input[type=number],html:not([data-theme=light]) input[type=url],html:not([data-theme=light]) select{background:#0f1829;color:var(--text)}
-html:not([data-theme=light]) h1,html:not([data-theme=light]) .card h2{color:#c7d2fe}
-html:not([data-theme=light]) table,html:not([data-theme=light]) th,html:not([data-theme=light]) td{color:var(--text)}
-html:not([data-theme=light]) th{background:#0f1829!important}
-html:not([data-theme=light]) td{border-color:var(--border)!important}
-html:not([data-theme=light]) button.btn-mini{background:#26344f;color:#e5eaf3}
-}
-  
-html[data-theme=dark]{--bg:#0b1220;--card:#131c2e;--text:#e5eaf3;--muted:#94a3b8;--border:#2a3750;--surface-soft:#0f1829;--primary:#3b5bdb}
-html[data-theme=dark] input[type=text],html[data-theme=dark] input[type=date],html[data-theme=dark] input[type=time],html[data-theme=dark] input[type=number],html[data-theme=dark] input[type=url],html[data-theme=dark] select{background:#0f1829;color:var(--text)}
-html[data-theme=dark] h1,html[data-theme=dark] .card h2{color:#c7d2fe}
-html[data-theme=dark] table,html[data-theme=dark] th,html[data-theme=dark] td{color:var(--text)}
-html[data-theme=dark] th{background:#0f1829!important}
-html[data-theme=dark] td{border-color:var(--border)!important}
-html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
-
-  #pxBanner{display:none;background:#fef3c7;color:#78350f;border:1px solid #f59e0b;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-weight:600;font-size:.9rem}
-  #pxBanner button{width:auto;display:inline-block;margin-left:8px;padding:5px 10px;font-size:.8rem}
-  .px-chip{font-size:.72rem;font-weight:700;padding:3px 9px;border-radius:999px;background:#e2e8f0;color:#334155}
-  .px-chip.ok{background:#dcfce7;color:#166534}.px-chip.warn{background:#fee2e2;color:#991b1b}
-  #pxDlg,#pxWho{border:1px solid var(--border);border-radius:12px;padding:18px;max-width:760px;width:94vw;background:var(--card);color:var(--text)}
-  #pxDlg::backdrop,#pxWho::backdrop{background:rgba(15,23,42,.55)} #pxDlg h3,#pxWho h3{margin:0 0 10px}
+  :root{--bg:#f7f3ea;--card:#fffdf8;--primary:#5a1121;--primary-hover:#3d0b17;--success:#1f7a4a;--success-hover:#17613a;--warning:#a8620a;--warning-hover:#8a5008;--danger:#b3261e;--danger-hover:#8f1e18;--secondary:#5f5457;--secondary-hover:#463c3f;--accent:#8a2a3c;--accent-hover:#6e2130;--teal:#2f6f73;--teal-hover:#255a5d;--text:#241a1c;--muted:#6f6366;--border:#e0d6c0;--surface-soft:#faf6ec;--cream:#f1ead7;--tint-sel:#f6e3e7;--tint-act:#e8f4ec;--radius:14px}
+  *{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  body{background:var(--bg);color:var(--text);font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent;padding-top:calc(14px + env(safe-area-inset-top));padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+  :focus-visible{outline:3px solid #c9788a;outline-offset:2px}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+  header{position:relative;background:var(--primary);color:var(--cream);border:0;border-radius:var(--radius);padding:12px 14px;gap:10px;box-shadow:0 8px 22px rgba(58,10,22,.22)}
+  .brand-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .brand-title img{width:36px;height:36px;border-radius:10px;flex:none}
+  header h1{color:var(--cream);font-size:1.1rem;font-weight:800;letter-spacing:-.01em;margin:0}
+  header .clock{color:rgba(241,234,215,.78);display:inline-block;font-size:.82rem;margin-top:4px}
+  header .mode-badge{background:rgba(241,234,215,.16);color:var(--cream);border:0}
+  #pxMenuBtn{width:auto;min-height:42px;padding:0 16px;background:var(--cream);color:var(--primary);border:0;font-weight:800}
+  .header-actions{display:none!important}
+  body.px-menu-open .header-actions{display:grid!important;grid-template-columns:1fr 1fr;gap:8px;position:absolute;left:0;right:0;top:calc(100% + 8px);z-index:60;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:12px;box-shadow:0 18px 40px rgba(36,26,28,.28)}
+  .header-actions button{width:100%;margin:0;justify-content:center}
+  .px-scrim{display:none}body.px-menu-open .px-scrim{display:block;position:fixed;inset:0;background:rgba(36,26,28,.45);z-index:55}
+  .kpi-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius)}
+  .kpi-value{color:var(--primary)}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 1px 2px rgba(36,26,28,.04),0 10px 26px rgba(36,26,28,.05)}
+  .card h2{color:var(--primary)}
+  button{border-radius:12px;font-weight:700;min-height:46px}
+  .btn-mini{min-height:36px;border-radius:9px}
+  input,select,textarea{border-radius:12px;border:1.5px solid var(--border);min-height:46px;font-size:16px;background:var(--card);color:var(--text)}
+  .multi-select-box{border-radius:var(--radius);border:1.5px solid var(--border);background:var(--card)}
+  .worker-checklist{max-height:min(58vh,560px)}
+  .worker-item{min-height:60px;padding:10px 14px;border-radius:12px;margin:6px;border:1.5px solid var(--border);gap:14px;background:var(--card)}
+  .worker-item input[type=checkbox]{width:24px;height:24px;min-height:0;accent-color:var(--primary);flex:none}
+  .worker-item.checked{background:var(--tint-sel);border-color:var(--primary)}
+  .worker-item.active-on-site{background:var(--tint-act);border-left:6px solid var(--success)}
+  .worker-item.active-on-site.checked{background:var(--tint-sel);border-color:var(--primary);border-left:6px solid var(--success)}
+  .worker-item-name{font-size:1.02rem;font-weight:750}
+  .active-dot{color:var(--success);font-weight:800}
+  .selected-pill{background:var(--primary);color:var(--cream)}
+  .actions-row{position:fixed;left:0;right:0;bottom:0;z-index:40;margin:0;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--border);box-shadow:0 -10px 30px rgba(36,26,28,.14)}
+  .actions-row button{flex:none;min-height:58px;padding:6px 4px;font-size:.82rem;line-height:1.15;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-transform:none}
+  .actions-row button .pxn{font-size:.72rem;font-weight:600;opacity:.9;min-height:.9em}
+  .actions-row.none button{opacity:.62}
+  .toast{bottom:calc(176px + env(safe-area-inset-bottom))!important}
+  #pxProg{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+  #pxProg span{display:inline-flex;align-items:baseline;gap:6px;padding:7px 12px;border-radius:999px;font-size:.82rem;font-weight:600;background:var(--surface-soft);border:1px solid var(--border)}
+  #pxProg b{font-size:1.05rem}
+  #pxProg .in{background:var(--tint-act);color:var(--success);border-color:transparent}
+  #pxProg .ab{color:var(--danger)}
+  #pxUndo{position:fixed;left:12px;right:12px;bottom:calc(112px + env(safe-area-inset-bottom));z-index:45;display:none;align-items:center;justify-content:space-between;gap:12px;background:var(--primary);color:var(--cream);border-radius:14px;padding:10px 12px 10px 16px;box-shadow:0 12px 28px rgba(58,10,22,.35);font-weight:600}
+  #pxUndo button{width:auto;min-height:40px;padding:0 18px;background:var(--cream);color:var(--primary);border:0}
+  #pxBanner{display:none;background:#fdf0cf;color:#6b3f06;border:1px solid #e3b24a;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-weight:600;font-size:.9rem}
+  #pxBanner button{width:auto;display:inline-block;margin-left:8px;padding:5px 10px;font-size:.8rem;min-height:36px}
+  .px-chip{font-size:.72rem;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(241,234,215,.18);color:var(--cream)}
+  .px-chip.ok{background:#bfe8cf;color:#14502f}.px-chip.warn{background:#ffd9d4;color:#8a1b13}
+  #pxDlg,#pxWho{border:1px solid var(--border);border-radius:16px;padding:18px;max-width:760px;width:94vw;background:var(--card);color:var(--text)}
+  #pxDlg::backdrop,#pxWho::backdrop{background:rgba(36,26,28,.55)} #pxDlg h3,#pxWho h3{margin:0 0 10px;color:var(--primary)}
   #pxDlg table{width:100%;border-collapse:collapse;font-size:.85rem} #pxDlg th,#pxDlg td{padding:6px 8px;border-bottom:1px solid var(--border);text-align:left}
   #pxDlg .row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:flex-end} #pxDlg .row>div{flex:1;min-width:140px}
-  #pxDlg .scroll{max-height:45vh;overflow:auto}`;
+  #pxDlg .scroll{max-height:45vh;overflow:auto}
+` + '@media (prefers-color-scheme:dark){' + dk('html:not([data-theme=light])') + '}' + dk('html[data-theme=dark]');
   document.head.appendChild(st);
 
   /* ---------- header buttons ---------- */
@@ -118,47 +155,8 @@ html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
       prev.forEach((s, id) => { if (!cur.has(id)) { const o = JSON.parse(s); audit('deleted', o.name + ' @ ' + o.project + ' ' + o.date); queueDel(id); } });
       prev = cur; const r = origSet(k, v); sync(); return r;
     }
-    if (k === WORKERS_KEY && isForeman) { workers.forEach(w => { if (!pw.has(w.id)) { w.by = 'foreman'; post({ type: 'addWorker', worker: w }); } }); v = JSON.stringify(workers); }
-    const r2 = origSet(k, v);
-    if (k === PROJECTS_KEY || k === WORKERS_KEY) { pw = new Set(workers.map(w => w.id)); if (!isForeman && !pulling) { put('att_rdirty', true); pushRoster(); } }
-    return r2;
+    return origSet(k, v);
   };
-
-  /* ---------- roster sync: master -> foremen via the Google Sheet ---------- */
-  let pw = new Set(workers.map(w => w.id)), rt = null, pulling = false;
-  function post(b) { const u = get(K.url, ''); if (!u || !navigator.onLine) return Promise.resolve(false); return fetch(u, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(b) }).then(() => true).catch(() => false); }
-  function pushRoster() {
-    if (isForeman || pulling || (!projects.length && !workers.length)) return;
-    clearTimeout(rt); rt = setTimeout(async () => { if (await postJson({ type: 'roster', projects, workers })) put('att_rdirty', false); }, 2000);
-  }
-  function applyRoster(sp, sw) {
-    if (JSON.stringify([sp, sw]) === JSON.stringify([projects, workers])) return;
-    pulling = true; const sel = $('projectSelect').value;
-    projects = sp; workers = sw; origSet(PROJECTS_KEY, JSON.stringify(projects)); origSet(WORKERS_KEY, JSON.stringify(workers)); pw = new Set(workers.map(w => w.id));
-    [...selectedWorkerIds].forEach(id => { if (!workers.some(w => w.id === id)) selectedWorkerIds.delete(id); });
-    ['renderProjects', 'renderWorkers', 'renderWorkerChecklist'].forEach(f => { try { window[f](); } catch (e) {} });
-    if (sel && [...$('projectSelect').options].some(o => o.value === sel)) $('projectSelect').value = sel;
-    pulling = false; showToast('Projects / workers list updated');
-  }
-  async function pull() {
-    const u = get(K.url, ''); if (!u || !navigator.onLine || pulling) return;
-    if (!isForeman && get('att_rdirty', false)) return pushRoster();
-    try {
-      const r = await fetch(u + (u.includes('?') ? '&' : '?') + 't=' + Date.now()), d = await r.json(); if (!d || !Array.isArray(d.workers)) return;
-      let sw = d.workers, sp = d.projects || [];
-      if (isForeman) {
-        const ids = new Set(sw.map(w => w.id)), conf = get('att_conf', []), keep = [];
-        workers.filter(w => w.by === 'foreman').forEach(w => { if (ids.has(w.id)) { if (!conf.includes(w.id)) conf.push(w.id); } else if (!conf.includes(w.id)) { keep.push(w); post({ type: 'addWorker', worker: w }); } });
-        put('att_conf', conf); sw = sw.concat(keep);
-      } else {
-        const have = new Set(workers.map(w => w.id)), add = sw.filter(w => w.by === 'foreman' && !have.has(w.id));
-        if (!add.length) return; sw = workers.concat(add); sp = projects;
-      }
-      applyRoster(sp, sw);
-    } catch (e) {}
-  }
-  if (!isForeman && get(K.url, '') && !get('att_rseeded', false)) { put('att_rseeded', true); put('att_rdirty', true); pushRoster(); }
-  pull(); setInterval(pull, 90000); addEventListener('online', pull); document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
 
   /* ---------- open-shift warning ---------- */
   function checkOpen() {
@@ -258,7 +256,7 @@ html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
       (navigator.clipboard ? navigator.clipboard.writeText(link).then(() => alert('Foreman link copied. Send it by WhatsApp or SMS.')) : Promise.reject()).catch(() => prompt('Copy this foreman link:', link));
     };
     $('sSave').onclick = () => { put(K.ot, +$('sOt').value || 8); put(K.max, +$('sMax').value || 12); put(K.gps, $('sGps').checked); put(K.url, $('sUrl').value.trim());
-      dlg.close(); getPos(); status(); checkOpen(); sync(); if (!isForeman) { put('att_rdirty', true); pushRoster(); } pull(); };
+      dlg.close(); getPos(); status(); checkOpen(); sync(); if (isForeman) pull(); else { put(RK.dirty, true); pushRoster(); } };
     dlg.showModal();
   }
 
@@ -313,7 +311,7 @@ html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
     const res = prevSet2(k, v);
     if (applying || (k !== PROJECTS_KEY && k !== WORKERS_KEY)) return res;
     if (isForeman) {
-      if (k === WORKERS_KEY) { const p = get(RK.pend, []); workers.forEach(w => { if (!known.has(w.id)) { known.add(w.id); p.push(w.id); } }); put(RK.pend, p); put(RK.known, [...known]); setTimeout(pushPending, 1500); }
+      if (k === WORKERS_KEY) { const p = get(RK.pend, []); let fmSet = false; workers.forEach(w => { if (!known.has(w.id)) { known.add(w.id); p.push(w.id); if (!w.fm) { w.fm = get('att_whoid', ''); fmSet = true; } } }); if (fmSet) localStorage.setItem(WORKERS_KEY, JSON.stringify(workers)); put(RK.pend, p); put(RK.known, [...known]); setTimeout(pushPending, 1500); }
     } else { put(RK.dirty, true); clearTimeout(rosterTimer); rosterTimer = setTimeout(pushRoster, 2000); }
     return res;
   };
@@ -391,17 +389,17 @@ html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
   function openUsers(skip) {
     const a = get('att_users', []), st = {};
     logs.forEach(l => { if (!l.by) return; const x = st[l.by] = st[l.by] || { c: 0, d: '' }; x.c++; if (l.date > x.d) x.d = l.date; });
-    dlg.innerHTML = '<h3>Foremen / Users: ' + a.length + '</h3><div class="scroll"><table><tr><th>ID</th><th>Name</th><th>Status</th><th>PIN</th><th>Records</th><th>Last active</th><th></th></tr>' +
-      (a.map((u, i) => '<tr><td>' + esc(u.id) + '</td><td>' + esc(u.n) + '</td><td>' + statusText(u) + '</td><td>' + (u.ph ? 'Set' : 'None') + '</td><td>' + ((st[u.n] || {}).c || 0) + '</td><td>' + esc((st[u.n] || {}).d || '-') + '</td><td style="white-space:nowrap"><button class="btn-mini" data-p="' + i + '">Reset PIN</button> <button class="btn-mini" data-r="' + i + '">Remove</button></td></tr>').join('') || '<tr><td colspan="7">No users yet. Add one below.</td></tr>') +
-      '</table></div><h3 style="margin-top:14px">Add user</h3><div class="row"><div><label>ID</label><input type="text" id="uI"></div><div><label>Name</label><input type="text" id="uN"></div><div><label>PIN (optional)</label><input type="text" id="uP"></div></div><div class="row"><button id="uAdd" style="width:auto">Add user</button><button class="btn-sec" id="uX" style="width:auto">Close</button></div><small>Foremen can only record after signing in with their ID (and PIN). Active now = the app was open on their phone in the last few minutes. A removed user is signed out the next time their phone connects to the internet.</small>';
-    $('uX').onclick = () => dlg.close();
+    dlg.innerHTML = '<h3>Foremen / Users: ' + a.length + '</h3><div class="scroll"><table><tr><th>ID</th><th>Name</th><th>Status</th><th>PIN</th><th>Workers</th><th>Records</th><th>Last active</th><th></th></tr>' +
+      (a.map((u, i) => '<tr><td>' + esc(u.id) + '</td><td>' + esc(u.n) + '</td><td>' + statusText(u) + '</td><td>' + (u.ph ? 'Set' : 'None') + '</td><td>' + workers.filter(w => String(w.fm || '').toLowerCase() === String(u.id).toLowerCase()).length + '</td><td>' + ((st[u.n] || {}).c || 0) + '</td><td>' + esc((st[u.n] || {}).d || '-') + '</td><td style="white-space:nowrap"><button class="btn-mini" data-p="' + i + '">Reset PIN</button> <button class="btn-mini" data-r="' + i + '">Remove</button></td></tr>').join('') || '<tr><td colspan="8">No users yet. Add one below.</td></tr>') +
+      '</table></div><h3 style="margin-top:14px">Add user</h3><div class="row"><div><label>ID</label><input type="text" id="uI"></div><div><label>Name</label><input type="text" id="uN"></div><div><label>PIN (optional)</label><input type="text" id="uP"></div></div><div class="row"><button id="uAdd" style="width:auto">Add user</button><button class="btn-sec" id="uAs" style="width:auto">Assign workers</button><button class="btn-sec" id="uX" style="width:auto">Close</button></div><small>Foremen can only record after signing in with their ID (and PIN). Active now = the app was open on their phone in the last few minutes. A removed user is signed out the next time their phone connects to the internet.</small>';
+    $('uX').onclick = () => dlg.close(); $('uAs').onclick = openAssign;
     $('uAdd').onclick = () => {
       const id = $('uI').value.trim(), n = $('uN').value.trim(), pin = $('uP').value.trim();
       if (!id || !n) return alert('Enter an ID and a name.');
       if (a.some(u => String(u.id).toLowerCase() === id.toLowerCase())) return alert('That ID already exists.');
       a.push({ id, n, pin, ph: pin ? hash('pin' + pin) : '' }); saveUsers(a); openUsers();
     };
-    dlg.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const u = a[+b.dataset.r]; if (confirm('Remove ' + u.n + ' (' + u.id + ')? They will be signed out.')) { a.splice(+b.dataset.r, 1); saveUsers(a); openUsers(); } });
+    dlg.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const u = a[+b.dataset.r]; if (confirm('Remove ' + u.n + ' (' + u.id + ')? They will be signed out.')) { workers.forEach(w => { if (String(w.fm || '').toLowerCase() === String(u.id).toLowerCase()) delete w.fm; }); safeStorageSet(WORKERS_KEY, JSON.stringify(workers)); a.splice(+b.dataset.r, 1); saveUsers(a); openUsers(); } });
     dlg.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const u = a[+b.dataset.p], p = prompt('New PIN for ' + u.n + ' (leave empty for no PIN):', ''); if (p === null) return; u.pin = p.trim(); u.ph = u.pin ? hash('pin' + u.pin) : ''; saveUsers(a); openUsers(); });
     if (!dlg.open) dlg.showModal();
     if (!skip) refreshPresence();
@@ -456,6 +454,102 @@ html[data-theme=dark] button.btn-mini{background:#26344f;color:#e5eaf3}
     return changed;
   }
   setTimeout(() => flushDeletes(), 4000);
+
+  /* ---------- each foreman sees his own workers ---------- */
+  let showAll = get('att_showall', false);
+  const origVis = window.getVisibleWorkers;
+  window.getVisibleWorkers = function () {
+    const all = origVis.apply(this, arguments), me = get('att_whoid', '').toLowerCase();
+    if (!isForeman || showAll || !workers.some(w => w.fm)) return all;      /* nobody assigned yet: show everyone */
+    return all.filter(w => String(w.fm || '').toLowerCase() === me);
+  };
+  const tbar = document.querySelector('.multi-select-toolbar');
+  if (isForeman && tbar) {
+    const lab = document.createElement('label'); lab.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:.85rem;white-space:nowrap';
+    lab.innerHTML = '<input type="checkbox" id="pxAll" style="width:auto;min-height:0"> Show all workers'; tbar.appendChild(lab);
+    $('pxAll').checked = showAll; $('pxAll').onchange = () => { showAll = $('pxAll').checked; put('att_showall', showAll); renderWorkerChecklist(); };
+  }
+  /* checked-in workers stay on top, with small section headings */
+  const origRC = window.renderWorkerChecklist;
+  window.renderWorkerChecklist = function () {
+    origRC.apply(this, arguments);
+    const c = $('workerChecklist'); if (!c) return;
+    const act = c.querySelectorAll('.worker-item.active-on-site'), all = c.querySelectorAll('.worker-item');
+    if (!act.length) return;
+    const hdr = t => { const d = document.createElement('div'); d.style.cssText = 'font-size:.72rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:6px 4px 2px'; d.textContent = t; return d; };
+    c.insertBefore(hdr('Checked in here (' + act.length + ')'), act[0]);
+    if (all.length > act.length) c.insertBefore(hdr('Not checked in (' + (all.length - act.length) + ')'), all[act.length]);
+  };
+  /* the selected project stays selected until the foreman changes it */
+  document.addEventListener('change', e => { if (e.target && e.target.id === 'projectSelect' && e.target.value) put('att_sel_project', e.target.value); });
+  const origRP = window.renderProjects;
+  window.renderProjects = function () {
+    origRP.apply(this, arguments);
+    const sp = $('projectSelect'), v = get('att_sel_project', '');
+    if (v && sp.value !== v && [...sp.options].some(o => o.value === v)) { sp.value = v; safeStorageSet(LAST_PROJ_KEY, v); renderWorkerChecklist(); }
+  };
+  window.renderProjects(); renderWorkerChecklist();
+
+  /* ---------- admin: assign workers to foremen ---------- */
+  function openAssign() {
+    const us = get('att_users', []); if (!us.length) return alert('Add a user first.');
+    const chosen = new Set(), nameOf = id => (us.find(u => String(u.id).toLowerCase() === String(id).toLowerCase()) || {}).n;
+    dlg.innerHTML = '<h3>Assign workers to a foreman</h3><div class="row"><div><label>Foreman</label><select id="aF">' + us.map(u => '<option value="' + esc(u.id) + '">' + esc(u.n) + ' (' + esc(u.id) + ')</option>').join('') + '</select></div><div><label>Search workers</label><input type="text" id="aQ" placeholder="ID, name or role"></div></div><div class="scroll" id="aL"></div><div class="row"><button id="aGo" style="width:auto">Assign ticked workers</button><button class="btn-sec" id="aNo" style="width:auto">Remove assignment</button><button class="btn-sec" id="aBk" style="width:auto">Back</button></div>';
+    const draw = () => {
+      const q = $('aQ').value.trim().toLowerCase(), list = workers.filter(w => !q || (w.id + ' ' + w.name + ' ' + w.role).toLowerCase().includes(q)).slice(0, 200);
+      $('aL').innerHTML = '<table><tr><th></th><th>ID</th><th>Name</th><th>Role</th><th>Foreman</th></tr>' + list.map(w => '<tr><td><input type="checkbox" data-w="' + esc(w.id) + '"' + (chosen.has(w.id) ? ' checked' : '') + ' style="width:auto;min-height:0"></td><td>' + esc(w.id) + '</td><td>' + esc(w.name) + '</td><td>' + esc(w.role) + '</td><td>' + esc(w.fm ? (nameOf(w.fm) || w.fm) : '-') + '</td></tr>').join('') + '</table>' + (workers.length > 200 && !q ? '<small>Showing 200 of ' + workers.length + '. Use search to find others.</small>' : '');
+      $('aL').querySelectorAll('[data-w]').forEach(b => b.onchange = () => { if (b.checked) chosen.add(b.dataset.w); else chosen.delete(b.dataset.w); });
+    };
+    const apply = fm => {
+      if (!chosen.size) return alert('Tick at least one worker.');
+      workers.forEach(w => { if (chosen.has(w.id)) { if (fm) w.fm = fm; else delete w.fm; } });
+      safeStorageSet(WORKERS_KEY, JSON.stringify(workers)); chosen.clear(); draw(); showToast('Assignment saved.');
+    };
+    $('aQ').oninput = draw; $('aGo').onclick = () => apply($('aF').value); $('aNo').onclick = () => apply(''); $('aBk').onclick = () => openUsers();
+    draw(); if (!dlg.open) dlg.showModal();
+  }
+
+  /* ---------- UI: menu, bottom action bar, progress line, undo ---------- */
+  const hdr = document.querySelector('header');
+  const logo = document.createElement('img'); logo.src = 'icon-192.png'; logo.alt = ''; document.querySelector('.brand-title').prepend(logo);
+  const mb = document.createElement('button'); mb.id = 'pxMenuBtn'; mb.type = 'button'; mb.textContent = 'Menu'; mb.setAttribute('aria-expanded', 'false'); hdr.appendChild(mb);
+  const scrim = document.createElement('div'); scrim.className = 'px-scrim'; document.body.appendChild(scrim);
+  const setMenu = o => { document.body.classList.toggle('px-menu-open', o); mb.setAttribute('aria-expanded', String(o)); };
+  mb.onclick = () => setMenu(!document.body.classList.contains('px-menu-open')); scrim.onclick = () => setMenu(false);
+  bar.addEventListener('click', e => { if (e.target.closest('button')) setTimeout(() => setMenu(false), 0); });
+
+  const arow = document.querySelector('.actions-row'), badge = $('selectedCountBadge');
+  arow.querySelectorAll('button').forEach(b => {
+    const t = b.classList.contains('btn-in') ? 'Check in' : b.classList.contains('btn-out') ? 'Check out' : b.classList.contains('btn-absent') ? 'Absent' : 'Transfer';
+    b.innerHTML = '<span>' + t + '</span><span class="pxn"></span>'; b.setAttribute('aria-label', t + ' selected workers');
+  });
+  const updCount = () => { const n = parseInt(badge.textContent, 10) || 0; arow.classList.toggle('none', !n); arow.querySelectorAll('.pxn').forEach(x => { x.textContent = n ? '(' + n + ')' : ''; }); };
+  new MutationObserver(updCount).observe(badge, { childList: true, characterData: true, subtree: true }); updCount();
+
+  const prog = document.createElement('div'); prog.id = 'pxProg'; const msb = document.querySelector('.multi-select-box'); if (msb) msb.before(prog);
+  function drawProg() {
+    const proj = $('projectSelect').value; if (!proj) { prog.innerHTML = ''; return; }
+    const d = today(), me = get('att_whoid', '').toLowerCase();
+    const base = (isForeman && !showAll && workers.some(w => w.fm)) ? workers.filter(w => String(w.fm || '').toLowerCase() === me) : workers;
+    const L = logs.filter(l => l.project === proj), on = new Set(L.filter(l => getEntryStatus(l) === 'active').map(l => l.empId)), done = new Set(), ab = new Set();
+    L.filter(l => l.date === d).forEach(l => { const s2 = getEntryStatus(l); if (s2 === 'absent') ab.add(l.empId); else if (s2 !== 'active') done.add(l.empId); });
+    on.forEach(id => { done.delete(id); ab.delete(id); });
+    const wait = base.filter(w => !on.has(w.id) && !done.has(w.id) && !ab.has(w.id)).length;
+    prog.innerHTML = '<span class="in"><b>' + on.size + '</b> checked in</span><span><b>' + done.size + '</b> checked out</span><span class="ab"><b>' + ab.size + '</b> absent</span><span><b>' + wait + '</b> waiting</span>';
+  }
+  const rc2 = window.renderWorkerChecklist; window.renderWorkerChecklist = function () { rc2.apply(this, arguments); drawProg(); updCount(); };
+  const rl2 = window.renderLogs; window.renderLogs = function () { rl2.apply(this, arguments); drawProg(); };
+  drawProg();
+
+  const undo = document.createElement('div'); undo.id = 'pxUndo'; undo.innerHTML = '<span>Saved.</span><button type="button">Undo</button>'; document.body.appendChild(undo); let undoT = null;
+  function offerUndo(before) {
+    undo.style.display = 'flex'; clearTimeout(undoT); undoT = setTimeout(() => { undo.style.display = 'none'; }, 8000);
+    undo.querySelector('button').onclick = () => { logs = JSON.parse(before); safeStorageSet(LOGS_KEY, JSON.stringify(logs)); renderLogs(); renderWorkerChecklist(); undo.style.display = 'none'; showToast('Undone'); };
+  }
+  ['recordBatchPunch', 'markSelectedAbsent', 'transferSelectedWorkers'].forEach(n => {
+    const o = window[n]; if (typeof o !== 'function') return;
+    window[n] = function () { const before = JSON.stringify(logs), r = o.apply(this, arguments); if (JSON.stringify(logs) !== before) { if (navigator.vibrate) navigator.vibrate(25); offerUndo(before); } return r; };
+  });
 
   status();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
