@@ -9,3 +9,6 @@ Optional live sync to Google Sheets: create a Sheet > Extensions > Apps Script >
 NOTE: all data stays in each phone's browser unless you use Sync - use Backup regularly.
 
 MANAGER VIEW: put a private word in MANAGER_KEY at the top of Code.gs, deploy a New version, then in the admin app Settings > Copy manager link. Open manager.html?sync=...&key=... (read-only dashboard).
+
+IMPORTANT FILE NAME: the Excel library must be named exactly xlsx.full.min.js (dots, not underscores) in your GitHub repository, or Excel import/export will not work.
+After uploading new files: open each app once online; it loads the new version straight away (network first), and offline copies refresh in the background.

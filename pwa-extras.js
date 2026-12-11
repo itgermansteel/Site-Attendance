@@ -240,6 +240,7 @@
     <div class="row"><div><label>Google Sheets sync URL (optional, free - see README)</label><input type="url" id="sUrl" value="${esc(get(K.url, ''))}" placeholder="https://script.google.com/macros/s/.../exec"></div></div>
     <div class="admin-only"><button class="btn-sec" id="sUsers" style="width:auto">Manage foremen / users</button></div>
     ${isForeman ? '<div><button class="btn-sec" id="sSw" style="width:auto">Switch user (' + esc(who()) + ')</button></div>' : ''}
+    <div class="admin-only"><button class="btn-sec" id="sClean" style="width:auto">Free up space</button> <small>Removes old records from this phone only, and only ones already saved in the Sheet.</small></div>
     <div class="admin-only"><button class="btn-sec" id="sResend" style="width:auto">Resend all records to Sheet</button> <small>Use after clearing the Logs tab.</small></div>
     <div class="admin-only"><button class="btn-sec" id="sLinkM" style="width:auto">Copy manager link</button> <small>Read-only dashboard for your manager. Needs the manager key from Code.gs.</small></div>
     <div class="admin-only"><button class="btn-sec" id="sLink" style="width:auto">Copy foreman link</button> <small>One link for foremen: opens in foreman mode with sync already set.</small></div>
@@ -249,6 +250,13 @@
     dlg.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { put(K.lock, get(K.lock, []).filter(x => x !== b.dataset.d)); b.remove(); status(); });
     $('sX').onclick = () => dlg.close();
     $('sUsers').onclick = () => { dlg.close(); openUsers(); };
+    $('sClean').onclick = () => {
+      const dd = +prompt('Remove records older than how many days from THIS phone? (They stay in the Google Sheet.)', '60'); if (!dd || dd < 7) return;
+      const d0 = new Date(Date.now() - dd * 864e5), cut = d0.getFullYear() + '-' + String(d0.getMonth() + 1).padStart(2, '0') + '-' + String(d0.getDate()).padStart(2, '0'), conf = get('att_confirmed', {});
+      const keep = logs.filter(l => !(l.date < cut && conf[l.id])), n = logs.length - keep.length;
+      logs = keep; localStorage.setItem(LOGS_KEY, JSON.stringify(logs)); put('att_keep_from', cut);
+      prev = new Map(logs.map(l => [l.id, JSON.stringify(l)])); renderLogs(); checkStorage(); alert(n + ' old records removed from this phone. They are still in the Google Sheet.');
+    };
     $('sResend').onclick = () => { put(K.hashes, {}); sync(); alert('Resending all records to the Sheet.'); };
     if ($('sSw')) $('sSw').onclick = () => { put('att_who', ''); put('att_whoid', ''); put('att_whoph', ''); dlg.close(); askWho(); };
     $('sLinkM').onclick = () => {
@@ -275,13 +283,20 @@
   const postJson = b => fetch(surl(), { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(b) });
   async function pushRoster() {
     if (isForeman || !surl() || !navigator.onLine || !get(RK.dirty, false)) return;
-    try { await postJson({ roster: { projects, workers, foremen: get('att_foremen_list', []), ts: Date.now() } }); put(RK.dirty, false); } catch (e) {}
+    const ts = Date.now();
+    try {
+      await postJson({ roster: { projects, workers, foremen: get('att_foremen_list', []), ts } });
+      await new Promise(r => setTimeout(r, 1500));
+      const r = await (await fetch(surl() + '?action=roster&_=' + Date.now())).json();   /* read back: only then is it really saved */
+      if (r && r.ts >= ts) put(RK.dirty, false);
+    } catch (e) {}
   }
   async function pushPending() {
     if (!isForeman || !surl() || !navigator.onLine) return;
     for (const id of get(RK.pend, [])) {
       const w = workers.find(x => x.id === id);
-      try { if (w) await postJson({ addWorker: Object.assign({}, w, { src: 'foreman' }) }); put(RK.pend, get(RK.pend, []).filter(x => x !== id)); } catch (e) {}
+      if (!w) { put(RK.pend, get(RK.pend, []).filter(x => x !== id)); continue; }
+      try { await postJson({ addWorker: Object.assign({}, w, { src: 'foreman' }) }); } catch (e) {}
     }
   }
   function applyRoster(np, nw) {
@@ -305,7 +320,7 @@
     if (isForeman && Array.isArray(r.foremen)) { put('att_foremen_list', r.foremen); checkAccess(); askWho(); }
     let np, nw;
     if (isForeman) {
-      const pend = get(RK.pend, []);
+      const pend = get(RK.pend, []).filter(id => !r.workers.some(x => x.id === id)); put(RK.pend, pend);
       nw = r.workers.concat(workers.filter(w => pend.includes(w.id) && !r.workers.some(x => x.id === w.id))); np = r.projects || [];
     } else {
       const add = r.workers.filter(w => w.src === 'foreman' && !workers.some(x => x.id === w.id));
@@ -323,7 +338,7 @@
     } else { put(RK.dirty, true); clearTimeout(rosterTimer); rosterTimer = setTimeout(pushRoster, 2000); }
     return res;
   };
-  const tick = () => { pull(); pushPending(); pushRoster(); flushDeletes(); pullLogs(); ping(); };
+  const tick = () => { sync(); pull(); pushPending(); pushRoster(); flushDeletes(); pullLogs(); ping(); checkStorage(); };
   addEventListener('online', tick); document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
   setInterval(tick, 180000); setTimeout(tick, 1500);
 
@@ -363,7 +378,7 @@
         if (!f) return alert('ID not found. Check the ID with your admin. If the ID was added just now, make sure this phone is online and try again.');
         if (f.ph && hash('pin' + $('wP').value.trim()) !== f.ph) return alert('Wrong PIN.');
         put('att_who', f.n); put('att_whoid', String(f.id || f.n)); put('att_whoph', f.ph || ''); wd.dataset.msg = '';
-        wd.close(); showWho(); audit('signed-in', f.n + ' (' + (f.id || f.n) + ')');
+        wd.close(); showWho(); audit('signed-in', f.n + ' (' + (f.id || f.n) + ')'); renderWorkerChecklist(); ping(); sync();
       };
     }
     if (!wd.open) wd.showModal();
@@ -438,13 +453,15 @@
   const FIELDS = ['date', 'project', 'empId', 'name', 'role', 'status', 'checkIn', 'checkOut', 'remarks', 'by'];
   async function pullLogs(from) {
     if (isForeman || !surl() || !navigator.onLine) return 0;
-    from = from || new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
+    const def = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10), keep = get('att_keep_from', '');
+    from = from || (keep > def ? keep : def);
     let r; try { r = await (await fetch(surl() + '?action=logs&from=' + from + '&_=' + Date.now())).json(); } catch (e) { return 0; }
     if (!r || !r.ok || !Array.isArray(r.logs)) return 0;
-    const done = get(K.hashes, {}), pendDel = new Set(get(DEL, [])), seen = new Set(r.logs.map(x => String(x.id)));
-    let next = logs.slice(), changed = 0;
+    const done = get(K.hashes, {}), conf = get('att_confirmed', {}), pendDel = new Set(get(DEL, [])), seen = new Set(r.logs.map(x => String(x.id)));
+    let next = logs.slice(), changed = 0, resend = false;
     r.logs.forEach(x => {
       const id = String(x.id); if (pendDel.has(id)) return;
+      conf[id] = 1;                                                        /* seen in the Sheet: now it is safe to treat a later absence as a deletion */
       const i = next.findIndex(l => l.id === id);
       if (i < 0) {
         const o = { id }; FIELDS.forEach(k => o[k] = x[k]);
@@ -455,9 +472,17 @@
       const m = Object.assign({}, l); FIELDS.forEach(k => { if (x[k] !== undefined && !(x[k] === '' && l[k] === undefined)) m[k] = x[k]; });
       if (JSON.stringify(m) !== JSON.stringify(l)) { next[i] = m; done[id] = hash(JSON.stringify(m)); changed++; }
     });
-    if (r.logs.length) next = next.filter(l => { const gone = l.date >= from && done[l.id] && !seen.has(String(l.id)); if (gone) { delete done[l.id]; changed++; } return !gone; });
+    const delOK = r.logs.length > 0;
+    next = next.filter(l => {
+      if (l.date < from || seen.has(String(l.id)) || !done[l.id]) return true;
+      if (conf[l.id] && delOK) { delete done[l.id]; delete conf[l.id]; changed++; return false; }   /* was in the Sheet, now gone: deleted elsewhere */
+      delete done[l.id]; resend = true; return true;                                                /* marked sent but never seen in the Sheet: send again */
+    });
+    const ids = new Set(next.map(l => l.id)); Object.keys(conf).forEach(k => { if (!ids.has(k)) delete conf[k]; });
+    put(K.hashes, done); put('att_confirmed', conf);
+    if (resend) sync();
     if (!changed) return 0;
-    logs = next; localStorage.setItem(LOGS_KEY, JSON.stringify(logs)); put(K.hashes, done);
+    logs = next; localStorage.setItem(LOGS_KEY, JSON.stringify(logs));
     prev = new Map(logs.map(l => [l.id, JSON.stringify(l)])); renderLogs(); checkOpen();
     return changed;
   }
@@ -469,7 +494,7 @@
   window.getVisibleWorkers = function () {
     const all = origVis.apply(this, arguments), me = get('att_whoid', '').toLowerCase();
     if (!isForeman || showAll || !workers.some(w => w.fm)) return all;      /* nobody assigned yet: show everyone */
-    return all.filter(w => String(w.fm || '').toLowerCase() === me);
+    return me ? all.filter(w => String(w.fm || '').toLowerCase() === me) : [];   /* nobody signed in: show nothing */
   };
   const tbar = document.querySelector('.multi-select-toolbar');
   if (isForeman && tbar) {
@@ -538,7 +563,7 @@
   function drawProg() {
     const proj = $('projectSelect').value; if (!proj) { prog.innerHTML = ''; return; }
     const d = today(), me = get('att_whoid', '').toLowerCase();
-    const base = (isForeman && !showAll && workers.some(w => w.fm)) ? workers.filter(w => String(w.fm || '').toLowerCase() === me) : workers;
+    const base = (isForeman && !showAll && workers.some(w => w.fm)) ? workers.filter(w => me && String(w.fm || '').toLowerCase() === me) : workers;
     const L = logs.filter(l => l.project === proj), on = new Set(L.filter(l => getEntryStatus(l) === 'active').map(l => l.empId)), done = new Set(), ab = new Set();
     L.filter(l => l.date === d).forEach(l => { const s2 = getEntryStatus(l); if (s2 === 'absent') ab.add(l.empId); else if (s2 !== 'active') done.add(l.empId); });
     on.forEach(id => { done.delete(id); ab.delete(id); });
@@ -550,14 +575,33 @@
   drawProg();
 
   const undo = document.createElement('div'); undo.id = 'pxUndo'; undo.innerHTML = '<span>Saved.</span><button type="button">Undo</button>'; document.body.appendChild(undo); let undoT = null;
-  function offerUndo(before) {
+  function offerUndo(bm, ids) {
     undo.style.display = 'flex'; clearTimeout(undoT); undoT = setTimeout(() => { undo.style.display = 'none'; }, 8000);
-    undo.querySelector('button').onclick = () => { logs = JSON.parse(before); safeStorageSet(LOGS_KEY, JSON.stringify(logs)); renderLogs(); renderWorkerChecklist(); undo.style.display = 'none'; showToast('Undone'); };
+    undo.querySelector('button').onclick = () => {
+      let next = logs.filter(l => !ids.includes(l.id));
+      ids.forEach(id => { if (bm.has(id)) next.push(JSON.parse(bm.get(id))); });
+      logs = next; safeStorageSet(LOGS_KEY, JSON.stringify(logs)); renderLogs(); renderWorkerChecklist(); undo.style.display = 'none'; showToast('Undone');
+    };
   }
   ['recordBatchPunch', 'markSelectedAbsent', 'transferSelectedWorkers'].forEach(n => {
     const o = window[n]; if (typeof o !== 'function') return;
-    window[n] = function () { const before = JSON.stringify(logs), r = o.apply(this, arguments); if (JSON.stringify(logs) !== before) { if (navigator.vibrate) navigator.vibrate(25); offerUndo(before); } return r; };
+    window[n] = function () {
+      const bm = new Map(logs.map(l => [l.id, JSON.stringify(l)])), r = o.apply(this, arguments);
+      const am = new Map(logs.map(l => [l.id, JSON.stringify(l)])), ids = [...new Set([...bm.keys(), ...am.keys()])].filter(id => bm.get(id) !== am.get(id));
+      if (ids.length) { if (navigator.vibrate) navigator.vibrate(25); offerUndo(bm, ids); }
+      return r;
+    };
   });
+
+  /* ---------- storage warning + safe clean-up ---------- */
+  const store = document.createElement('div'); store.id = 'pxBanner2'; store.style.cssText = 'display:none;background:#fdf0cf;color:#6b3f06;border:1px solid #e3b24a;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-weight:600;font-size:.9rem'; banner.after(store);
+  function checkStorage() {
+    let n = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } } catch (e) {}
+    const mb = n * 2 / 1048576;
+    store.style.display = mb > 3.5 ? 'block' : 'none';
+    store.textContent = 'This phone\u2019s storage is almost full (about ' + mb.toFixed(1) + ' of 5 MB). Tap Menu > Backup now' + (isForeman ? ', then tell your admin.' : ', then Settings > Free up space.');
+  }
+  checkStorage();
 
   status();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
