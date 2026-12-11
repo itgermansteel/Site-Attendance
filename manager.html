@@ -24,8 +24,9 @@ header button{background:var(--cream);color:var(--brand);border:0;padding:0 16px
 :focus-visible{outline:3px solid #c9788a;outline-offset:2px}
 main,#setup{max-width:880px;margin:0 auto;padding:14px}
 .bar{display:flex;gap:10px;flex-wrap:wrap;position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0}
-.bar select{flex:1 1 220px;font-weight:700}
-.dn{display:flex;gap:6px;flex:0 0 auto}.dn button{width:46px;padding:0}.dn input{width:150px}
+.bar select{flex:1 1 100%;min-width:0;max-width:100%;font-weight:700;text-overflow:ellipsis}
+html,body{max-width:100%;overflow-x:hidden}
+.dn{display:flex;gap:6px;flex:1 1 auto;justify-content:space-between}.dn button{width:46px;padding:0}.dn input{width:140px;min-width:0}
 section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:14px}
 h2{margin:0 0 12px;font-size:1rem;color:var(--brand)}
 .hero{display:grid;gap:14px}
@@ -35,8 +36,8 @@ h2{margin:0 0 12px;font-size:1rem;color:var(--brand)}
 .legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:.85rem}.legend span{display:inline-flex;align-items:center;gap:6px}.legend u{width:10px;height:10px;border-radius:3px;display:inline-block}
 .kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;background:none;border:0;padding:0}
 .kpis div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}.kpis b{display:block;font-size:1.5rem}.kpis span{color:var(--muted);font-size:.82rem}
-.prow{display:grid;grid-template-columns:minmax(90px,38%) 1fr auto;align-items:center;gap:10px;padding:9px 6px;border-radius:10px;cursor:pointer;border:0;background:none;width:100%;text-align:left;min-height:48px}
-.prow.sel{background:var(--soft);outline:1.5px solid var(--brand)}.prow .n{font-size:.88rem;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prow{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:6px;padding:10px 8px;border-radius:10px;cursor:pointer;border:0;background:none;width:100%;text-align:left;min-height:48px}
+.prow.sel{background:var(--soft);outline:1.5px solid var(--brand)}.prow .n{font-size:.9rem;font-weight:650;overflow-wrap:anywhere}
 .pbar{display:flex;height:14px;border-radius:99px;overflow:hidden;background:var(--soft)}.pbar i{display:block}.prow .c{font-size:.8rem;color:var(--muted);white-space:nowrap}
 .tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px}.tabs button{flex:none;min-height:40px}.tabs button.on{background:var(--brand);color:var(--cream);border-color:var(--brand)}
 #q{width:100%;margin-bottom:8px}

@@ -33,13 +33,28 @@
   st.textContent = `
   button[onclick*="downloadForemanHTML"]{display:none!important}
   :root{--bg:#f7f3ea;--card:#fffdf8;--primary:#5a1121;--primary-hover:#3d0b17;--success:#1f7a4a;--success-hover:#17613a;--warning:#a8620a;--warning-hover:#8a5008;--danger:#b3261e;--danger-hover:#8f1e18;--secondary:#5f5457;--secondary-hover:#463c3f;--accent:#8a2a3c;--accent-hover:#6e2130;--teal:#2f6f73;--teal-hover:#255a5d;--text:#241a1c;--muted:#6f6366;--border:#e0d6c0;--surface-soft:#faf6ec;--cream:#f1ead7;--tint-sel:#f6e3e7;--tint-act:#e8f4ec;--radius:14px}
+  header>div:first-child{flex:1 1 0;min-width:0}
+  #pxMenuBtn{flex:none}
+  header .clock{font-size:.76rem}
+  .kpi-strip{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+  .kpi-card{padding:10px 12px!important}
+  .kpi-sub{display:none}
+  @media (min-width:700px){.kpi-strip{grid-template-columns:repeat(4,minmax(0,1fr))!important}.kpi-sub{display:block}}
+  .actions-row.none button{opacity:.78!important}
+  html,body{max-width:100%;overflow-x:hidden}
+  select{max-width:calc(100vw - 56px)!important;text-overflow:ellipsis}
+  .card div,.card label{min-width:0}
+  .tags-wrap>*{max-width:100%;overflow-wrap:anywhere}
+  .table-wrap{max-width:100%}
   *{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
   body{background:var(--bg);color:var(--text);font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent;padding-top:calc(14px + env(safe-area-inset-top));padding-bottom:calc(104px + env(safe-area-inset-bottom))}
   :focus-visible{outline:3px solid #c9788a;outline-offset:2px}
   @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
   header{position:relative;background:var(--primary);color:var(--cream);border:0;border-radius:var(--radius);padding:12px 14px;gap:10px;box-shadow:0 8px 22px rgba(58,10,22,.22)}
-  .brand-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-  .brand-title img{width:36px;height:36px;border-radius:10px;flex:none}
+  .brand-title{display:grid;grid-template-columns:40px minmax(0,1fr);align-items:center;column-gap:10px;row-gap:4px}
+  .brand-title img{width:40px;height:40px;border-radius:10px;grid-row:1/3}
+  .brand-title .mode-badge{justify-self:start}
+  .px-chip{white-space:nowrap;display:inline-block;margin-top:4px}
   header h1{color:var(--cream);font-size:1.1rem;font-weight:800;letter-spacing:-.01em;margin:0}
   header .clock{color:rgba(241,234,215,.78);display:inline-block;font-size:.82rem;margin-top:4px}
   header .mode-badge{background:rgba(241,234,215,.16);color:var(--cream);border:0}
@@ -62,13 +77,12 @@
   .worker-item.checked{background:var(--tint-sel);border-color:var(--primary)}
   .worker-item.active-on-site{background:var(--tint-act);border-left:6px solid var(--success)}
   .worker-item.active-on-site.checked{background:var(--tint-sel);border-color:var(--primary);border-left:6px solid var(--success)}
-  .worker-item-name{font-size:1.02rem;font-weight:750}
+  .worker-item-name{font-size:1.02rem;font-weight:750;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere}
   .active-dot{color:var(--success);font-weight:800}
   .selected-pill{background:var(--primary);color:var(--cream)}
   .actions-row{position:fixed;left:0;right:0;bottom:0;z-index:40;margin:0;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--border);box-shadow:0 -10px 30px rgba(36,26,28,.14)}
   .actions-row button{flex:none;min-height:58px;padding:6px 4px;font-size:.82rem;line-height:1.15;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-transform:none}
   .actions-row button .pxn{font-size:.72rem;font-weight:600;opacity:.9;min-height:.9em}
-  .actions-row.none button{opacity:.62}
   .toast{bottom:calc(176px + env(safe-area-inset-bottom))!important}
   #pxProg{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
   #pxProg span{display:inline-flex;align-items:baseline;gap:6px;padding:7px 12px;border-radius:999px;font-size:.82rem;font-weight:600;background:var(--surface-soft);border:1px solid var(--border)}
