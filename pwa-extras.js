@@ -92,6 +92,7 @@
   #pxUndo{position:fixed;left:12px;right:12px;bottom:calc(112px + env(safe-area-inset-bottom));z-index:45;display:none;align-items:center;justify-content:space-between;gap:12px;background:var(--primary);color:var(--cream);border-radius:14px;padding:10px 12px 10px 16px;box-shadow:0 12px 28px rgba(58,10,22,.35);font-weight:600}
   #pxUndo button{width:auto;min-height:40px;padding:0 18px;background:var(--cream);color:var(--primary);border:0}
   #pxBanner{display:none;background:#fdf0cf;color:#6b3f06;border:1px solid #e3b24a;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-weight:600;font-size:.9rem}
+  .pxlist{max-height:34vh;overflow:auto;margin-top:8px}.pxrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #e3b24a}.pxrow small{display:block;font-weight:500;opacity:.85}
   #pxBanner button{width:auto;display:inline-block;margin-left:8px;padding:5px 10px;font-size:.8rem;min-height:36px}
   .px-chip{font-size:.72rem;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(241,234,215,.18);color:var(--cream)}
   .px-chip.ok{background:#bfe8cf;color:#14502f}.px-chip.warn{background:#ffd9d4;color:#8a1b13}
@@ -147,6 +148,8 @@
     }
     status();
   }
+  const ydayStr = () => { const d = new Date(Date.now() - 864e5); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const canEditLog = l => !isForeman || (!!l.by && l.by === get('att_who', '') && (l.date === today() || l.date === ydayStr()) && !isLocked(l.date));
   const guardToday = n => { const o = window[n]; if (typeof o !== 'function') return; window[n] = function () { if (isLocked(today())) return alert('Today is closed. Reopen it to make changes.'); return o.apply(this, arguments); }; };
   ['recordBatchPunch', 'markSelectedAbsent', 'transferSelectedWorkers'].forEach(guardToday);
   const guardLog = (n, idOf) => { const o = window[n]; if (typeof o !== 'function') return; window[n] = function () { const l = logs.find(x => x.id === idOf.apply(this, arguments)); if (l && isLocked(l.date)) return alert(l.date + ' is closed. Reopen it to edit.'); return o.apply(this, arguments); }; };
@@ -178,8 +181,10 @@
     const bad = logs.filter(l => getEntryStatus(l) === 'active' && (now - new Date(l.date + 'T' + l.checkIn)) / 36e5 > max);
     banner.style.display = bad.length ? 'block' : 'none';
     if (!bad.length) return;
-    banner.innerHTML = '&#9888; ' + bad.length + ' worker(s) still checked in (' + esc(bad.slice(0, 3).map(l => l.name).join(', ')) + (bad.length > 3 ? '...' : '') + '). Forgotten check-out?';
-    const b = document.createElement('button'); b.textContent = 'Fix first'; b.onclick = () => openEditModal(bad[0].id); banner.appendChild(b);
+    const hrs = l => Math.round((now - new Date(l.date + 'T' + l.checkIn)) / 36e5);
+    banner.innerHTML = '<div>&#9888; ' + bad.length + ' worker(s) still checked in for more than ' + max + ' hours. Tap <b>Fix</b> next to the right person.</div><div class="pxlist">' +
+      bad.map(l => '<div class="pxrow"><span>' + esc(l.name) + '<small>' + esc(l.project) + ' &middot; in ' + esc(String(l.checkIn).slice(0, 5)) + ' on ' + esc(l.date) + ' (' + hrs(l) + ' h ago)</small></span><button type="button" data-fx="' + esc(l.id) + '">Fix</button></div>').join('') + '</div>';
+    banner.querySelectorAll('[data-fx]').forEach(b => { b.onclick = () => openEditModal(b.dataset.fx); });
   }
   checkOpen(); setInterval(checkOpen, 60000);
 
@@ -585,7 +590,17 @@
     prog.innerHTML = '<span class="in"><b>' + on.size + '</b> checked in</span><span><b>' + done.size + '</b> checked out</span><span class="ab"><b>' + ab.size + '</b> absent</span><span><b>' + wait + '</b> waiting</span>';
   }
   const rc2 = window.renderWorkerChecklist; window.renderWorkerChecklist = function () { rc2.apply(this, arguments); drawProg(); updCount(); };
-  const rl2 = window.renderLogs; window.renderLogs = function () { rl2.apply(this, arguments); drawProg(); };
+  const rl2 = window.renderLogs;
+  window.renderLogs = function () {
+    rl2.apply(this, arguments); drawProg();
+    if (isForeman) document.querySelectorAll('#logsBody button').forEach(b => {   /* foremen: no Delete, and Edit only on their own recent records */
+      const oc = b.getAttribute('onclick') || '';
+      if (oc.indexOf('deleteSingleLog') === 0) { b.remove(); return; }
+      const m = oc.match(/openEditModal\('(.+)'\)/), l = m && logs.find(x => x.id === m[1]);
+      if (l && !canEditLog(l)) b.remove();
+    });
+  };
+  renderLogs();
   drawProg();
 
   const undo = document.createElement('div'); undo.id = 'pxUndo'; undo.innerHTML = '<span>Saved.</span><button type="button">Undo</button>'; document.body.appendChild(undo); let undoT = null;
@@ -616,6 +631,17 @@
     store.textContent = 'This phone\u2019s storage is almost full (about ' + mb.toFixed(1) + ' of 5 MB). Tap Menu > Backup now' + (isForeman ? ', then tell your admin.' : ', then Settings > Free up space.');
   }
   checkStorage();
+
+  if (isForeman) {
+    const oe = window.openEditModal;
+    window.openEditModal = function (id) {
+      const l = logs.find(x => x.id === id); if (!l) return;
+      if (!canEditLog(l)) return alert('You can only fix your own records from today or yesterday, and only while that day is open. Please ask your admin.');
+      oe.apply(this, arguments);
+      ['editDate', 'editProject', 'editStatus'].forEach(i => { $(i).disabled = true; });   /* only the times and the remark can be changed */
+    };
+    window.deleteSingleLog = function () { alert('Only the admin can delete records.'); };
+  }
 
   status();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
