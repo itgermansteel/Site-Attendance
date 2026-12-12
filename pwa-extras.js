@@ -475,14 +475,15 @@
   }
   const FIELDS = ['date', 'project', 'empId', 'name', 'role', 'status', 'checkIn', 'checkOut', 'remarks', 'by'];
   async function pullLogs(from) {
-    if (isForeman || !surl() || !navigator.onLine) return 0;
-    const def = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10), keep = get('att_keep_from', '');
+    const me = isForeman ? get('att_who', '') : '';
+    if (!surl() || !navigator.onLine || (isForeman && !me)) return 0;
+    const def = new Date(Date.now() - (isForeman ? 3 : 90) * 864e5).toISOString().slice(0, 10), keep = get('att_keep_from', '');
     from = from || (keep > def ? keep : def);
     let r; try { r = await (await fetch(surl() + '?action=logs&from=' + from + '&_=' + Date.now())).json(); } catch (e) { return 0; }
     if (!r || !r.ok || !Array.isArray(r.logs)) return 0;
-    const done = get(K.hashes, {}), conf = get('att_confirmed', {}), pendDel = new Set(get(DEL, [])), seen = new Set(r.logs.map(x => String(x.id)));
+    const done = get(K.hashes, {}), conf = get('att_confirmed', {}), pendDel = new Set(get(DEL, [])), rl = isForeman ? r.logs.filter(x => x.by === me) : r.logs, seen = new Set(rl.map(x => String(x.id)));   /* a foreman only takes back his own records */
     let next = logs.slice(), changed = 0, resend = false;
-    r.logs.forEach(x => {
+    rl.forEach(x => {
       const id = String(x.id); if (pendDel.has(id)) return;
       conf[id] = 1;                                                        /* seen in the Sheet: now it is safe to treat a later absence as a deletion */
       const i = next.findIndex(l => l.id === id);
@@ -497,7 +498,7 @@
     });
     const delOK = r.logs.length > 0;
     next = next.filter(l => {
-      if (l.date < from || seen.has(String(l.id)) || !done[l.id]) return true;
+      if (l.date < from || seen.has(String(l.id)) || !done[l.id] || (isForeman && l.by !== me)) return true;
       if (conf[l.id] && delOK) { delete done[l.id]; delete conf[l.id]; changed++; return false; }   /* was in the Sheet, now gone: deleted elsewhere */
       delete done[l.id]; resend = true; return true;                                                /* marked sent but never seen in the Sheet: send again */
     });
@@ -506,7 +507,7 @@
     if (resend) sync();
     if (!changed) return 0;
     logs = next; localStorage.setItem(LOGS_KEY, JSON.stringify(logs));
-    prev = new Map(logs.map(l => [l.id, JSON.stringify(l)])); renderLogs(); checkOpen();
+    prev = new Map(logs.map(l => [l.id, JSON.stringify(l)])); renderLogs(); checkOpen(); renderWorkerChecklist();
     return changed;
   }
   setTimeout(() => flushDeletes(), 4000);
@@ -608,6 +609,36 @@
   drawProg();
 
   const undo = document.createElement('div'); undo.id = 'pxUndo'; undo.innerHTML = '<span>Saved.</span><button type="button">Undo</button>'; document.body.appendChild(undo); let undoT = null;
+  /* ---------- a worker cannot be in two places at once ---------- */
+  (function () {
+    const orig = window.recordBatchPunch; if (typeof orig !== 'function') return;
+    window.recordBatchPunch = function (action) {
+      const proj = $('projectSelect').value, ids = [...selectedWorkerIds];
+      if (!proj || !ids.length) return orig.apply(this, arguments);
+      const act = id => logs.filter(l => l.empId === id && getEntryStatus(l) === 'active');
+      const nm = id => (workers.find(w => w.id === id) || {}).name || id;
+      const since = l => l.checkIn.slice(0, 5) + (l.date === today() ? '' : ' on ' + l.date);
+      if (action === 'IN') {
+        const clash = ids.map(id => act(id).find(l => l.project !== proj)).filter(Boolean);
+        if (clash.length) {
+          const max = get(K.max, 12), now = new Date(), long = clash.filter(l => (now - new Date(l.date + 'T' + l.checkIn)) / 36e5 > max);
+          const line = l => '- ' + l.name + ': ' + l.project + ', since ' + since(l);
+          if (long.length) return alert('These workers are still checked in at another project for more than ' + max + ' hours:\n' + long.map(line).join('\n') + '\n\nFix their old check-out time first (tap Fix in the yellow banner, or Edit in the logs), then check them in here.\nNothing was changed.');
+          if (!confirm(clash.length + ' worker(s) are still checked in at another project:\n' + clash.map(line).join('\n') + '\n\nCheck them out there now and check them in here?')) return;
+          const t = getLocalTimeStr(now);
+          clash.forEach(l => { l.checkOut = t; l.status = 'completed'; l.remarks = (l.remarks ? l.remarks + ' | ' : '') + 'Checked out when moved to ' + proj; });
+        }
+      } else if (action === 'OUT') {
+        const missing = ids.filter(id => !act(id).some(l => l.project === proj));
+        if (missing.length) {
+          const where = id => { const o = act(id)[0]; return nm(id) + (o ? ' (checked in at ' + o.project + ')' : ' (not checked in)'); };
+          return alert('These workers are not checked in at ' + proj + ':\n' + missing.map(id => '- ' + where(id)).join('\n') + '\n\nSelect the project where they are checked in, then Check out. Nothing was changed.');
+        }
+      }
+      return orig.apply(this, arguments);
+    };
+  })();
+
   function offerUndo(bm, ids) {
     undo.style.display = 'flex'; clearTimeout(undoT); undoT = setTimeout(() => { undo.style.display = 'none'; }, 8000);
     undo.querySelector('button').onclick = () => {
