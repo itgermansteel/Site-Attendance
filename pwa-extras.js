@@ -135,7 +135,11 @@
   /* ---------- close-day lock ---------- */
   const isLocked = d => get(K.lock, []).includes(d);
   function toggleLockToday() {
-    const sel = prompt('Which date do you want to close or reopen?\n(Night shift: use the date the shift STARTED)', today());
+    const open0 = get(K.lock, []);
+    let guess = today();
+    if (isForeman) { const mine = [...new Set(logs.filter(x => x.by === get('att_who', '')).map(x => x.date))].sort().reverse(); guess = mine.find(x => !open0.includes(x)) || today(); }   /* his latest date that is still open */
+    else if (new Date().getHours() < 12) guess = ydayStr();                                                                                           /* morning: you are usually closing yesterday's shift */
+    const sel = prompt('Which date do you want to close or reopen?\n\nDay shift: today\u2019s date.\nNight shift: the date the shift STARTED, after the last worker has checked out.', guess);
     if (sel === null) return;
     const d = sel.trim(), l = get(K.lock, []);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return alert('Use the format YYYY-MM-DD.');
@@ -144,7 +148,7 @@
       if (confirm('Reopen ' + d + '?')) put(K.lock, l.filter(x => x !== d));
     } else {
       const open = logs.filter(x => x.date === d && getEntryStatus(x) === 'active').length;
-      if (confirm((open ? open + ' worker(s) are still checked in.\n' : '') + 'Close ' + d + '? Records for this day will be locked.')) { l.push(d); put(K.lock, l); audit('day-closed', d); }
+      if (confirm((open ? open + ' worker(s) are still checked in on ' + d + '. They can still be checked out later, but nothing else on this date can be changed.\n\n' : '') + 'Close ' + d + '? Records for this date will be locked.')) { l.push(d); put(K.lock, l); audit('day-closed', d); }
     }
     status();
   }
@@ -642,6 +646,48 @@
     };
     window.deleteSingleLog = function () { alert('Only the admin can delete records.'); };
   }
+
+  /* ---------- Excel export for any date range (foreman and admin) ---------- */
+  let expRange = null;
+  const ogf = window.getFilteredLogs;
+  window.getFilteredLogs = function () {
+    if (!expRange) return ogf.apply(this, arguments);
+    const r = expRange;
+    return logs.filter(l => l.date >= r.from && l.date <= r.to && (!r.project || l.project === r.project) && (!r.by || (l.by || '') === r.by) && (!r.status || getEntryStatus(l) === r.status));
+  };
+  const origExport = window.exportExcel;
+  window.exportExcel = function () {
+    const dstr = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const ago = n => dstr(new Date(Date.now() - n * 864e5)), now = new Date();
+    const lastM = new Date(now.getFullYear(), now.getMonth() - 1, 1), lastMEnd = new Date(now.getFullYear(), now.getMonth(), 0);
+    const quick = { today: [ago(0), ago(0)], yest: [ago(1), ago(1)], week: [ago(6), ago(0)], month: [dstr(new Date(now.getFullYear(), now.getMonth(), 1)), ago(0)], last: [dstr(lastM), dstr(lastMEnd)] };
+    const projs = [...new Set([...projects, ...logs.map(l => l.project)])].filter(Boolean).sort(), bys = [...new Set(logs.map(l => l.by).filter(Boolean))].sort();
+    dlg.innerHTML = '<h3>Export to Excel</h3><div class="row"><div><label>From</label><input type="date" id="xF"></div><div><label>To</label><input type="date" id="xT"></div></div>' +
+      '<div class="row" style="gap:6px"><button class="btn-sec" data-q="today" style="width:auto">Today</button><button class="btn-sec" data-q="yest" style="width:auto">Yesterday</button><button class="btn-sec" data-q="week" style="width:auto">Last 7 days</button><button class="btn-sec" data-q="month" style="width:auto">This month</button><button class="btn-sec" data-q="last" style="width:auto">Last month</button></div>' +
+      '<div class="row"><div><label>Project</label><select id="xP"><option value="">All projects</option>' + projs.map(p => '<option>' + esc(p) + '</option>').join('') + '</select></div>' +
+      '<div><label>Status</label><select id="xS"><option value="">All</option><option value="active">On site</option><option value="completed">Completed</option><option value="absent">Absent</option></select></div>' +
+      (isForeman ? '' : '<div><label>Recorded by</label><select id="xB"><option value="">Everyone</option>' + bys.map(b => '<option>' + esc(b) + '</option>').join('') + '</select></div>') + '</div>' +
+      '<div id="xInfo" class="note" style="font-weight:600;margin:6px 0"></div>' +
+      '<div class="row"><button id="xGo" style="width:auto">Download Excel</button>' + (isForeman ? '' : '<button class="btn-sec" id="xLoad" style="width:auto">Load older records from Sheet</button>') + '<button class="btn-sec" id="xX" style="width:auto">Cancel</button></div>';
+    const cur = () => ({ from: $('xF').value, to: $('xT').value, project: $('xP').value, status: $('xS').value, by: $('xB') ? $('xB').value : '' });
+    const match = r => logs.filter(l => l.date >= r.from && l.date <= r.to && (!r.project || l.project === r.project) && (!r.by || (l.by || '') === r.by) && (!r.status || getEntryStatus(l) === r.status));
+    const info = () => { const r = cur(); if (!r.from || !r.to || r.from > r.to) { $('xInfo').textContent = 'Choose a valid From and To date.'; return; } const m = match(r); $('xInfo').textContent = m.length + ' record(s), ' + new Set(m.map(l => l.empId)).size + ' worker(s), from ' + r.from + ' to ' + r.to + '.'; };
+    const setQ = k => { $('xF').value = quick[k][0]; $('xT').value = quick[k][1]; info(); };
+    dlg.querySelectorAll('[data-q]').forEach(b => { b.onclick = () => setQ(b.dataset.q); });
+    ['xF', 'xT', 'xP', 'xS', 'xB'].forEach(i => { if ($(i)) $(i).onchange = info; });
+    $('xX').onclick = () => dlg.close();
+    if ($('xLoad')) $('xLoad').onclick = async () => { const f = $('xF').value; if (!f) return alert('Choose a From date first.'); $('xInfo').textContent = 'Loading from the Sheet...'; await pullLogs(f); info(); };
+    $('xGo').onclick = () => {
+      const r = cur(); if (!r.from || !r.to || r.from > r.to) return alert('Choose a valid From and To date.');
+      if (!match(r).length) return alert('No records found for these dates and filters.');
+      const slug = t => String(t).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 28);
+      const fname = 'Site_Attendance_' + r.from + (r.from === r.to ? '' : '_to_' + r.to) + (r.project ? '_' + slug(r.project) : '') + (r.by ? '_' + slug(r.by) : (isForeman && get('att_who', '') ? '_' + slug(get('att_who', '')) : '')) + '.xlsx';
+      const ow = typeof XLSX !== 'undefined' ? XLSX.writeFile : null; if (ow) XLSX.writeFile = wb => ow.call(XLSX, wb, fname);
+      expRange = r; try { origExport(); } finally { expRange = null; if (ow) XLSX.writeFile = ow; }
+      dlg.close();
+    };
+    setQ('today'); if (!dlg.open) dlg.showModal();
+  };
 
   status();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
